@@ -17,7 +17,7 @@ Work proceeds in milestones:
 |---|---|---|
 | 1 | Project skeleton, database schema, security, CI | done |
 | 2 | Ingestion, diff, publication, overrides | done |
-| 3 | Full-text and trigram search, snapshot | planned |
+| 3 | Full-text and trigram search, snapshot | done |
 | 4 | Embeddings and hybrid search | planned |
 | 5 | Ask endpoint | planned |
 
@@ -135,6 +135,37 @@ csv:
 PDF rules are split at headings, never by length, and keep the page of their heading. Multi-column pages
 are read column by column, and running headers and footers (lines repeated at the top or bottom of most
 pages, digits ignored) are removed. Profiles are read on every import, so edits apply without a restart.
+
+## Reading rules
+
+All reading endpoints need a `READER` (or `ADMIN`) key and only ever return **published** rules with
+their **effective text**: the override when there is one.
+
+```shell
+READER="Authorization: Bearer $RULEFINDER_READER_KEYS"
+curl -H "$READER" localhost:8080/api/v1/rulesets/example-game/rules/core.2.1
+curl -G -H "$READER" --data-urlencode "q=harvest fruit" --data-urlencode scope=core \
+     localhost:8080/api/v1/rulesets/example-game/search
+```
+
+**Search** combines language-aware full-text search on titles and bodies (stemming in the language of
+each rule; quoted phrases, `or` and `-word` are supported) with trigram matching on titles, which tolerates
+typos. Both rankings are merged with Reciprocal Rank Fusion; each hit says which method found it. Tune it
+under `rulefinder.search` (`limit`, `candidates`, `title-similarity`, `fusion-k`).
+
+**Snapshots** give an offline client the whole ruleset:
+
+```shell
+curl -H "$READER" localhost:8080/api/v1/rulesets/example-game/snapshot/version   # {"version": "..."}
+curl -H "$READER" --compressed -D - localhost:8080/api/v1/rulesets/example-game/snapshot
+curl -H "$READER" -H 'If-None-Match: "<version>"' localhost:8080/api/v1/rulesets/example-game/snapshot  # 304
+```
+
+The snapshot is JSON sent with `Content-Encoding: gzip`, and its `ETag` is the version. The version
+changes whenever a publication or an override changes the content; drafts and rejected imports do not
+change it.
+
+Rule text is returned as plain text. Clients must display it as text, never interpret it as HTML.
 
 ## Database
 
