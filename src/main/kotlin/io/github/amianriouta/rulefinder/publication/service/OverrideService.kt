@@ -1,0 +1,49 @@
+package io.github.amianriouta.rulefinder.publication.service
+
+import io.github.amianriouta.rulefinder.config.api.NotFoundException
+import io.github.amianriouta.rulefinder.publication.repository.OverrideRepository
+import io.github.amianriouta.rulefinder.ruleset.model.Rule
+import io.github.amianriouta.rulefinder.ruleset.repository.RuleRepository
+import io.github.amianriouta.rulefinder.ruleset.service.RuleService
+import io.github.amianriouta.rulefinder.ruleset.service.RulesetService
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+
+/**
+ * A manual correction of a published rule's body. It records the hash of the source text it corrects, so
+ * a later import that changes that text marks it stale instead of silently hiding the change.
+ */
+@Service
+class OverrideService(
+    private val rulesets: RulesetService,
+    private val rules: RuleService,
+    private val ruleRepository: RuleRepository,
+    private val repository: OverrideRepository,
+) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
+    @Transactional
+    fun put(
+        rulesetSlug: String,
+        key: String,
+        body: String,
+        reason: String,
+    ): Rule {
+        val ruleset = rulesets.get(rulesetSlug)
+        val baseHash = ruleRepository.contentHash(ruleset.id, key) ?: throw NotFoundException("Rule '$key' not found in '$rulesetSlug'")
+        repository.upsert(ruleset.id, key, body.trim(), reason.trim(), baseHash)
+        log.info("Override set for rule {} in ruleset {}", key, rulesetSlug)
+        return rules.get(rulesetSlug, key)
+    }
+
+    @Transactional
+    fun delete(
+        rulesetSlug: String,
+        key: String,
+    ) {
+        val ruleset = rulesets.get(rulesetSlug)
+        if (!repository.delete(ruleset.id, key)) throw NotFoundException("No override for rule '$key' in '$rulesetSlug'")
+        log.info("Override removed for rule {} in ruleset {}", key, rulesetSlug)
+    }
+}

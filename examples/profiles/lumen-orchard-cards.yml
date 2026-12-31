@@ -1,0 +1,31 @@
+# Example import profile for the cards of "Lumen Orchard", a fictional game used by the tests.
+# The main file (part "file") has one card per row; the part "effects" lists card effects.
+format: csv
+scope: cards
+key:
+  strategy: column
+  prefix: "card."
+references:
+  column: related
+  separator: "|"
+checks:
+  minLength: 10
+  maxLength: 2000
+csv:
+  delimiter: ";"
+  encoding: UTF-8
+  html: true
+  columns:
+    key: id
+    title: name
+    body: text
+    section: kind
+  attributes:
+    cost: cost
+    season: season
+  joins:
+    - part: effects
+      on: card_id
+      attribute: effects
+      columns: [timing, effect]
+      appendToBody: "{timing}: {effect}"

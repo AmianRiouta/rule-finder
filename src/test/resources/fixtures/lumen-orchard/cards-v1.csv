@@ -1,0 +1,4 @@
+id;name;kind;cost;season;text;related
+lantern-moth;Lantern Moth;Creature;2;summer;"<p>A moth drawn to <b>lantern</b> light.</p><p>It never leaves the orchard.</p>";glow-pear
+glow-pear;Glow Pear;Fruit;1;autumn;"Ripens after two turns &amp; scores <i>double</i> at night.<script>alert('x')</script>";
+rain-barrel;Rain Barrel;Tool;3;spring;Store up to three water tokens for later turns.;

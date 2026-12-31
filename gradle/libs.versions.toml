@@ -3,6 +3,9 @@
 kotlin = "2.4.21"
 spring-boot = "4.2.1"
 springdoc = "3.3.1"
+pdfbox = "3.0.8"
+commons-csv = "1.14.1"
+jsoup = "1.24.1"
 ktlint-plugin = "15.0.1"
 ktlint-engine = "1.8.0"
 pgvector-image = "pgvector/pgvector:1.0.0-pg18"
@@ -19,6 +22,10 @@ spring-boot-starter-webmvc-test = { module = "org.springframework.boot:spring-bo
 spring-boot-starter-security-test = { module = "org.springframework.boot:spring-boot-starter-security-test" }
 spring-boot-testcontainers = { module = "org.springframework.boot:spring-boot-testcontainers" }
 jackson-module-kotlin = { module = "tools.jackson.module:jackson-module-kotlin" }
+jackson-dataformat-yaml = { module = "tools.jackson.dataformat:jackson-dataformat-yaml" }
+pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
+commons-csv = { module = "org.apache.commons:commons-csv", version.ref = "commons-csv" }
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect" }
 postgresql = { module = "org.postgresql:postgresql" }
 liquibase-core = { module = "org.liquibase:liquibase-core" }

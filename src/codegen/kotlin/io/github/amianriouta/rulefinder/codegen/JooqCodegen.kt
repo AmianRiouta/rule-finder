@@ -19,7 +19,7 @@ import org.testcontainers.utility.DockerImageName
 import java.io.File
 import java.sql.Connection
 
-private const val DB_PACKAGE = "io.github.amianriouta.rulefinder.db"
+private const val DB_PACKAGE = "io.github.amianriouta.rulefinder.config.db"
 
 /**
  * Generates the jOOQ classes from the migrated schema: starts a temporary pgvector container,

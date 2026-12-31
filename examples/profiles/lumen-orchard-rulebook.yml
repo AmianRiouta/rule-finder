@@ -1,0 +1,26 @@
+# Example import profile for "Lumen Orchard", a fictional game used by the tests.
+# Real profiles belong in data/profiles/, which is git-ignored.
+format: pdf
+scope: core
+key:
+  # Keys come from the rule numbers, which stay the same between editions.
+  strategy: number
+  prefix: "core."
+references:
+  # "see 2.1" or "see rule 2.1" links to rule core.2.1
+  patterns:
+    - "(?i)see (?:rule )?(?<key>\\d+(?:\\.\\d+)+)"
+checks:
+  minLength: 20
+  maxLength: 4000
+pdf:
+  # 0 detects one or more columns on each page
+  columns: 0
+  headings:
+    - pattern: "^(?<number>\\d+)\\.\\s+(?<title>\\p{Lu}[\\p{L} ]+)$"
+      role: section
+    - pattern: "^(?<number>\\d+\\.\\d+)\\s+(?<title>\\p{Lu}.{1,80})$"
+      role: rule
+  headerFooter:
+    zoneLines: 2
+    minPageRatio: 0.5

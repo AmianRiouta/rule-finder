@@ -47,3 +47,6 @@ rulefinder:
     # Comma-separated, at least 32 characters each. Set them through the environment, never in this file.
     reader-keys: ${RULEFINDER_READER_KEYS:}
     admin-keys: ${RULEFINDER_ADMIN_KEYS:}
+  ingestion:
+    # Directories searched for import profiles (<name>.yml). Keep real profiles in the git-ignored data/.
+    profile-dirs: ${RULEFINDER_PROFILE_DIRS:data/profiles}

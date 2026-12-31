@@ -16,7 +16,7 @@ Work proceeds in milestones:
 | Milestone | Scope | Status |
 |---|---|---|
 | 1 | Project skeleton, database schema, security, CI | done |
-| 2 | Ingestion, diff, publication, overrides | planned |
+| 2 | Ingestion, diff, publication, overrides | done |
 | 3 | Full-text and trigram search, snapshot | planned |
 | 4 | Embeddings and hybrid search | planned |
 | 5 | Ask endpoint | planned |
@@ -56,6 +56,7 @@ Settings come from environment variables (see `.env.example`) or any Spring Boot
 | `RULEFINDER_READER_KEYS` | Comma-separated API keys with read access |
 | `RULEFINDER_ADMIN_KEYS` | Comma-separated API keys with read and admin access |
 | `RULEFINDER_MAX_UPLOAD_SIZE` | Maximum size of an uploaded file (default `50MB`) |
+| `RULEFINDER_PROFILE_DIRS` | Comma-separated directories holding import profiles (default `data/profiles`) |
 
 ### Security
 
@@ -67,6 +68,73 @@ OpenID Connect can replace API keys later.
 
 Run the instance privately: neither PostgreSQL nor Ollama should be reachable from outside. The Compose
 file binds them to `127.0.0.1`.
+
+## Importing rules
+
+Imports follow a review workflow: **upload → DRAFT → review the diff → publish or reject**. A draft is
+written in one transaction after the file has been parsed, so a failed or bad import never touches
+published data. Publication switches versions atomically; previous versions are kept as `SUPERSEDED`.
+
+```shell
+ADMIN="Authorization: Bearer $RULEFINDER_ADMIN_KEYS"
+# Upload (the main file always goes in the part "file")
+curl -H "$ADMIN" -F file=@data/rulebook.pdf -F profile=my-game -F title="Rulebook" -F version=2.1 \
+     -F publishedOn=2026-06-01 localhost:8080/api/v1/admin/rulesets/example-game/imports
+curl -H "$ADMIN" localhost:8080/api/v1/admin/imports/1        # status, rule count, review warnings
+curl -H "$ADMIN" localhost:8080/api/v1/admin/imports/1/diff   # ADDED, CHANGED, REMOVED (text and attributes)
+curl -H "$ADMIN" -X POST localhost:8080/api/v1/admin/imports/1/publish   # or .../reject
+```
+
+- The same file cannot be imported twice into a ruleset (SHA-256).
+- Each import belongs to a **scope** (`core`, `appendix`, `expansion:one`…), given by the upload or the
+  profile. A rule key is unique across the published scopes of a ruleset.
+- Review warnings: duplicate keys (renamed `<key>-dup2`), rules without a source key, suspiciously short
+  or long rules, unresolved references, joined rows matching no rule, text outside any rule.
+- **Overrides** correct a published rule without a new import:
+  `PUT /api/v1/admin/rulesets/{slug}/overrides/{key}` with `{"body": "...", "reason": "..."}`, and
+  `DELETE` to remove it. When a later import changes the corrected source text, the rule is reported
+  with `overrideStale: true` until the override is written again.
+
+### Import profiles
+
+A profile is a YAML file `<name>.yml` in one of the profile directories. It holds everything specific to
+a document: heading patterns, column mapping, reference patterns and key strategy. Keep real profiles in
+the git-ignored `data/profiles/`. Two complete examples for a fictional game are in
+[`examples/profiles/`](examples/profiles).
+
+```yaml
+# Both format sections are shown; a profile only needs the one matching its format.
+format: pdf                 # or csv
+scope: core                 # default scope of the imports
+lang: english               # text search configuration; defaults to the ruleset language
+key:
+  strategy: number          # number (PDF heading number), column (CSV key column) or title (slug)
+  prefix: "core."
+references:
+  patterns: ["(?i)see (?<key>\\d+(?:\\.\\d+)+)"]   # named group "key"
+  column: related           # CSV only: a column listing referenced keys
+  separator: "|"
+checks: { minLength: 20, maxLength: 10000 }
+pdf:
+  columns: 0                # 0 = detect columns on each page
+  headings:                 # whole-line patterns with a "title" group and optionally "number"
+    - { pattern: "^(?<number>\\d+)\\.\\s+(?<title>.+)$", role: section }
+    - { pattern: "^(?<number>\\d+\\.\\d+)\\s+(?<title>.+)$", role: rule }
+  headerFooter: { zoneLines: 2, minPageRatio: 0.5 }
+  ignoreLines: []
+csv:
+  delimiter: ";"
+  encoding: UTF-8
+  html: true                # strip HTML from all values (scripts and styles are dropped)
+  columns: { key: id, title: name, body: text, section: kind, page: page }
+  attributes: { cost: cost }          # attribute name -> column
+  joins:                    # other uploaded files, matched on the key column
+    - { part: effects, on: card_id, attribute: effects, columns: [timing, effect], appendToBody: "{timing}: {effect}" }
+```
+
+PDF rules are split at headings, never by length, and keep the page of their heading. Multi-column pages
+are read column by column, and running headers and footers (lines repeated at the top or bottom of most
+pages, digits ignored) are removed. Profiles are read on every import, so edits apply without a restart.
 
 ## Database
 

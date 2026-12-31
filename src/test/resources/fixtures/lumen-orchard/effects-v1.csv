@@ -1,0 +1,4 @@
+card_id;timing;effect
+lantern-moth;When played;Move one lantern to an adjacent plot.
+glow-pear;When harvested;Gain one golden fruit.
+glow-pear;End of game;Score one extra point.

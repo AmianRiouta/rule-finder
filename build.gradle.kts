@@ -44,6 +44,10 @@ dependencies {
     implementation(libs.spring.boot.starter.liquibase)
     implementation(libs.springdoc.openapi.webmvc)
     implementation(libs.jackson.module.kotlin)
+    implementation(libs.jackson.dataformat.yaml)
+    implementation(libs.pdfbox)
+    implementation(libs.commons.csv)
+    implementation(libs.jsoup)
     implementation(libs.kotlin.reflect)
     runtimeOnly(libs.postgresql)
 
@@ -82,7 +86,7 @@ val generateJooq =
                 listOf(
                     changelogDir.asFile.absolutePath,
                     jooqOutputDir.get().asFile.absolutePath,
-                    "io.github.amianriouta.rulefinder.db.generated",
+                    "io.github.amianriouta.rulefinder.config.db.generated",
                     image,
                 )
             },
