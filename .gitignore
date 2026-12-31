@@ -1,0 +1,46 @@
+# Ignore everything by default and list what may be committed. The code is public;
+# rule content, imported files, dumps, embeddings and secrets must never be committed.
+/*
+!/.github/
+!/.editorconfig
+!/.env.example
+!/.gitattributes
+!/.gitignore
+!/.gitleaks.toml
+!/build.gradle.kts
+!/compose.yaml
+!/examples/
+!/gradle/
+!/gradlew
+!/gradlew.bat
+!/LICENSE
+!/README.md
+!/settings.gradle.kts
+!/src/
+
+# Build output and IDE files, wherever they are
+build/
+.gradle/
+.kotlin/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Secrets and local data
+.env
+.env.*
+!.env.example
+data/
+*.pem
+*.key
+*.p12
+*.jks
+
+# Documents and dumps: fixtures are generated in tests or are small fictional CSV files
+*.pdf
+*.sql.gz
+*.dump
+*.backup
+*.npy
+*.parquet

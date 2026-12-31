@@ -1,0 +1,38 @@
+# Local services. Ports are bound to 127.0.0.1 only: neither the database nor Ollama may be exposed publicly.
+#
+#   docker compose up -d                    # PostgreSQL + pgvector
+#   docker compose --profile ollama up -d   # also Ollama, if it does not already run on the host
+
+services:
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg18
+    environment:
+      POSTGRES_DB: rulefinder
+      POSTGRES_USER: ${RULEFINDER_DB_USER:-rulefinder}
+      POSTGRES_PASSWORD: ${RULEFINDER_DB_PASSWORD:?Set RULEFINDER_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d rulefinder"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ollama:
+    image: ollama/ollama:0.40.26
+    profiles: [ollama]
+    environment:
+      # Keep the chat and embedding models loaded together, and serve one request at a time.
+      OLLAMA_MAX_LOADED_MODELS: "2"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_KEEP_ALIVE: "-1"
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama-models:/root/.ollama
+
+volumes:
+  postgres-data:
+  ollama-models:
