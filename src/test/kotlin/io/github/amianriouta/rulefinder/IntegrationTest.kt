@@ -24,12 +24,15 @@ import java.util.concurrent.atomic.AtomicInteger
 /**
  * Base for tests against the whole application and a pgvector container. All subclasses share one Spring
  * context and one database, so each test works in rulesets of its own.
+ *
+ * Settings are given like the environment variables of a deployment, so they go through application.yml:
+ * a property name that does not match its @ConfigurationProperties prefix fails the tests.
  */
 @SpringBootTest(
     properties = [
-        "rulefinder.config.security.reader-keys=$TEST_READER_KEY",
-        "rulefinder.config.security.admin-keys=$TEST_ADMIN_KEY",
-        "rulefinder.ingestion.profile-dirs=examples/profiles",
+        "RULEFINDER_READER_KEYS=$TEST_READER_KEY",
+        "RULEFINDER_ADMIN_KEYS=$TEST_ADMIN_KEY",
+        "RULEFINDER_PROFILE_DIRS=examples/profiles",
     ],
 )
 @AutoConfigureMockMvc

@@ -13,7 +13,7 @@ import org.springframework.security.web.authentication.AuthenticationConverter
 // Authentication only: turns a key into a principal with a role. What each role may do is decided
 // in SecurityConfig, so another authentication mechanism (such as OpenID Connect) can replace this one.
 
-@ConfigurationProperties("rulefinder.config.security")
+@ConfigurationProperties("rulefinder.security")
 data class ApiKeyProperties(
     val readerKeys: List<String> = emptyList(),
     val adminKeys: List<String> = emptyList(),
