@@ -1,5 +1,6 @@
 package io.github.amianriouta.rulefinder
 
+import io.github.amianriouta.rulefinder.fixtures.FakeChatModel
 import io.github.amianriouta.rulefinder.fixtures.FakeEmbeddingModel
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
@@ -9,4 +10,7 @@ import org.springframework.context.annotation.Bean
 class FakeAiConfiguration {
     @Bean
     fun fakeEmbeddingModel() = FakeEmbeddingModel()
+
+    @Bean
+    fun fakeChatModel() = FakeChatModel()
 }

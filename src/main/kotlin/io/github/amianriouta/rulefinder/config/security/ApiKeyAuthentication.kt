@@ -22,27 +22,28 @@ data class ApiKeyProperties(
 /** Before authentication the credentials hold the raw key; afterwards they are erased. */
 class ApiKeyAuthenticationToken private constructor(
     private var key: String?,
-    private val role: Role?,
-) : AbstractAuthenticationToken(role?.let { listOf(SimpleGrantedAuthority("ROLE_${it.name}")) } ?: emptyList()) {
+    private val identity: ApiKeyIdentity?,
+) : AbstractAuthenticationToken(identity?.let { listOf(SimpleGrantedAuthority("ROLE_${it.role.name}")) } ?: emptyList()) {
     init {
-        isAuthenticated = role != null
+        isAuthenticated = identity != null
     }
 
     override fun getCredentials(): Any? = key
 
-    override fun getPrincipal(): Any = role?.let { "api-key:${it.name.lowercase()}" } ?: "api-key"
+    /** `api-key:reader-2`: identifies the key for rate limiting without revealing it. */
+    override fun getPrincipal(): Any = identity?.let { "api-key:${it.name}" } ?: "api-key"
 
     override fun eraseCredentials() {
         key = null
         super.eraseCredentials()
     }
 
-    override fun toString(): String = "ApiKeyAuthenticationToken(role=$role)"
+    override fun toString(): String = "ApiKeyAuthenticationToken(identity=${identity?.name})"
 
     companion object {
         fun unauthenticated(key: String) = ApiKeyAuthenticationToken(key, null)
 
-        fun authenticated(role: Role) = ApiKeyAuthenticationToken(null, role)
+        fun authenticated(identity: ApiKeyIdentity) = ApiKeyAuthenticationToken(null, identity)
     }
 }
 
@@ -66,8 +67,8 @@ class ApiKeyAuthenticationProvider(
 ) : AuthenticationProvider {
     override fun authenticate(authentication: Authentication): Authentication {
         val key = authentication.credentials as? String ?: throw BadCredentialsException("Missing API key")
-        val role = registry.roleOf(key) ?: throw BadCredentialsException("Invalid API key")
-        return ApiKeyAuthenticationToken.authenticated(role)
+        val identity = registry.identify(key) ?: throw BadCredentialsException("Invalid API key")
+        return ApiKeyAuthenticationToken.authenticated(identity)
     }
 
     override fun supports(authentication: Class<*>): Boolean = ApiKeyAuthenticationToken::class.java.isAssignableFrom(authentication)

@@ -70,6 +70,20 @@ rulefinder:
       batch-size: 16
       query-timeout: 10s     # slower query embeddings make the search fall back to full text and titles
       backfill-interval: 5m  # embeds texts left without a vector, for example while Ollama was down
+    chat:
+      # Changing the chat model needs only this setting and a restart: no migration, no re-embedding.
+      model: ${RULEFINDER_CHAT_MODEL:qwen3.5:4b}
+      context-size: ${RULEFINDER_CHAT_CONTEXT_SIZE:8192}       # tokens; the prompt is fitted to it
+      max-answer-tokens: ${RULEFINDER_CHAT_MAX_ANSWER_TOKENS:512}
+      keep-alive: ${RULEFINDER_CHAT_KEEP_ALIVE:-1m}           # negative: stay loaded
+      think: ${RULEFINDER_CHAT_THINK:false}                  # small models spend their budget thinking
+      temperature: 0.0
+  ask:
+    max-rules: ${RULEFINDER_ASK_MAX_RULES:5}         # rules given to the model, references included
+    max-question-length: 500
+    requests-per-minute: ${RULEFINDER_ASK_REQUESTS_PER_MINUTE:10}   # per API key
+    queue-timeout: 2m        # one question at a time; others wait this long, then get 503
+    chars-per-token: 3.0     # rough estimate used to fit the prompt; lower is more cautious
   search:
     limit: 10                # results per search
     candidates: 50           # results taken from each retrieval method before fusion

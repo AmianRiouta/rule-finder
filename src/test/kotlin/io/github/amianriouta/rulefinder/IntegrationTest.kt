@@ -38,6 +38,8 @@ import java.util.concurrent.atomic.AtomicInteger
         "spring.ai.model.chat=none",
         "rulefinder.ai.embedding.backfill-enabled=false",
         "rulefinder.ai.embedding.query-timeout=1s",
+        // Many questions are asked across tests; AskLimitsIT checks the limit itself.
+        "RULEFINDER_ASK_REQUESTS_PER_MINUTE=10000",
     ],
 )
 @AutoConfigureMockMvc

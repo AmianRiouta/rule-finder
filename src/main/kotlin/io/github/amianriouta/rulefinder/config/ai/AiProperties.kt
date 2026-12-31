@@ -6,7 +6,29 @@ import java.time.Duration
 @ConfigurationProperties("rulefinder.ai")
 data class AiProperties(
     val embedding: Embedding = Embedding(),
+    val chat: Chat = Chat(),
 ) {
+    /** Changing any of these needs only a restart: no code change, no data migration, no re-embedding. */
+    data class Chat(
+        val model: String = "qwen3.5:4b",
+        /** Context window in tokens, set explicitly; the prompt is fitted to it. */
+        val contextSize: Int = 8192,
+        /** Upper bound of the answer length, in tokens; reserved in the context window. */
+        val maxAnswerTokens: Int = 512,
+        /** How long Ollama keeps the model loaded; a negative value keeps it loaded. */
+        val keepAlive: String = "-1m",
+        /** Reasoning before answering; off for small models, which otherwise spend their budget thinking. Null leaves the model default. */
+        val think: Boolean? = false,
+        val temperature: Double = 0.0,
+        /** Layers on the GPU; null lets Ollama decide. */
+        val numGpu: Int? = null,
+    ) {
+        init {
+            require(model.isNotBlank()) { "rulefinder.ai.chat.model must not be blank" }
+            require(maxAnswerTokens in 1 until contextSize) { "rulefinder.ai.chat: need 0 < max-answer-tokens < context-size" }
+        }
+    }
+
     data class Embedding(
         /** Stored with every vector: changing the model makes the existing vectors unused, never wrong. */
         val model: String = "bge-m3",

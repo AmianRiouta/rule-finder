@@ -19,13 +19,13 @@ Work proceeds in milestones:
 | 2 | Ingestion, diff, publication, overrides | done |
 | 3 | Full-text and trigram search, snapshot | done |
 | 4 | Embeddings and hybrid search | done |
-| 5 | Ask endpoint | planned |
+| 5 | Ask endpoint | done |
 
 ## Requirements
 
 - Java 25 (Gradle downloads it through the toolchain if missing)
 - Docker, for PostgreSQL, the jOOQ code generation and the integration tests
-- Ollama with the embedding model (`ollama pull bge-m3`) and, from milestone 5, the chat model
+- Ollama with the embedding and chat models: `ollama pull bge-m3` and `ollama pull qwen3.5:4b`
 
 ## Quick start
 
@@ -198,6 +198,56 @@ changes whenever a publication or an override changes the content; drafts and re
 change it.
 
 Rule text is returned as plain text. Clients must display it as text, never interpret it as HTML.
+
+## Asking questions
+
+```shell
+curl -H "$READER" -H 'Content-Type: application/json' \
+     -d '{"question": "How many points is golden fruit worth?", "scope": "core"}' \
+     localhost:8080/api/v1/rulesets/example-game/ask
+```
+
+The answer comes from a fixed pipeline, not an agent:
+
+1. The hybrid search retrieves the best rules, and the rules they reference (one level) are added, up to
+   `rulefinder.ask.max-rules` (5).
+2. The local chat model is asked to answer only from those rules, in the language of the question, and to
+   reply with flat JSON listing the keys of the rules it used.
+3. The reply is validated in code, and every cited key must be one of the rules supplied. An invalid reply
+   is retried once.
+4. Otherwise the status is `NOT_FOUND`, with a `reason` (`NO_RULES`, `NO_EVIDENCE`, `INVALID_OUTPUT`,
+   `INVALID_CITATIONS`). The model's general knowledge is never used instead.
+5. The citations carry the exact text, title, page, document version and date **from the database**, never
+   text written by the model. The metadata gives the model name, latency, token usage, the rules supplied
+   and the rules left out.
+
+Imported documents are untrusted: the instructions tell the model that rules are data, angle brackets in
+imported text are replaced so that a document cannot close its `<rule>` tag or open a new one, and citations
+outside the supplied rules are refused. Questions are limited in length (500 characters) and rate (`RULEFINDER_ASK_REQUESTS_PER_MINUTE`
+per API key, 10 by default; `429` with `Retry-After` beyond). The model answers one question at a time;
+a question waiting longer than `rulefinder.ask.queue-timeout` (2 minutes), or asked while Ollama is
+unavailable, gets `503`.
+
+### The chat model
+
+The prompt is designed for a small model on modest hardware (32 GB RAM, 4 GB VRAM): short static
+instructions first, so that Ollama can reuse the prompt prefix, then the rules, then the question. Few
+rules and short answers. The context window is set explicitly; when the rules do not fit, the
+lowest-ranked ones are left out whole and this is logged; a rule is never truncated.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `RULEFINDER_CHAT_MODEL` | `qwen3.5:4b` | Chat model |
+| `RULEFINDER_CHAT_CONTEXT_SIZE` | `8192` | Context window, in tokens |
+| `RULEFINDER_CHAT_MAX_ANSWER_TOKENS` | `512` | Longest answer, reserved in the window |
+| `RULEFINDER_CHAT_KEEP_ALIVE` | `-1m` | How long Ollama keeps the model loaded; negative keeps it |
+| `RULEFINDER_CHAT_THINK` | `false` | Reasoning before answering; keep it off for small models |
+| `RULEFINDER_ASK_MAX_RULES` | `5` | Rules given to the model, references included |
+
+**Changing the chat model** needs only `RULEFINDER_CHAT_MODEL` (and, if its window differs,
+`RULEFINDER_CHAT_CONTEXT_SIZE`) and a restart: no code change, no data migration, no re-embedding, since
+embeddings use their own model. Pull it first with `ollama pull <model>`. Leave `RULEFINDER_CHAT_THINK`
+off: with thinking on, small models can spend the whole answer budget reasoning and return nothing.
 
 ## Database
 
