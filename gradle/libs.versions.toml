@@ -2,6 +2,8 @@
 # Must match the Kotlin version managed by Spring Boot.
 kotlin = "2.4.21"
 spring-boot = "4.2.1"
+# Spring AI 2.1.x requires Spring Boot 4.2.x.
+spring-ai = "2.1.1"
 springdoc = "3.3.1"
 pdfbox = "3.0.8"
 commons-csv = "1.14.1"
@@ -11,6 +13,8 @@ ktlint-engine = "1.8.0"
 pgvector-image = "pgvector/pgvector:1.0.0-pg18"
 
 [libraries]
+spring-ai-bom = { module = "org.springframework.ai:spring-ai-bom", version.ref = "spring-ai" }
+spring-ai-starter-model-ollama = { module = "org.springframework.ai:spring-ai-starter-model-ollama" }
 spring-boot-starter-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
 spring-boot-starter-security = { module = "org.springframework.boot:spring-boot-starter-security" }
 spring-boot-starter-actuator = { module = "org.springframework.boot:spring-boot-starter-actuator" }

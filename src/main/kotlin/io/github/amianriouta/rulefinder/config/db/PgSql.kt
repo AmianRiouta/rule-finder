@@ -52,4 +52,21 @@ object PgSql {
         query: String,
         text: Field<String?>,
     ): Field<Double> = DSL.field("word_similarity({0}, {1})", SQLDataType.DOUBLE, DSL.`val`(query), text)
+
+    /**
+     * The text that is embedded for a rule: its title and effective body. Its hash is the same as
+     * `current_rule.effective_hash`, so a draft can be embedded before it is published.
+     */
+    fun embeddingText(
+        title: Field<String?>,
+        body: Field<String?>,
+    ): Field<String> = DSL.field("{0} || chr(10) || {1}", SQLDataType.CLOB, title, body)
+
+    fun sha256Hex(text: Field<String>): Field<String> = DSL.field("encode(sha256(convert_to({0}, 'UTF8')), 'hex')", SQLDataType.CLOB, text)
+
+    /** pgvector cosine distance, from 0 (same direction) to 2; the query vector is a bind value. */
+    fun cosineDistance(
+        column: Field<FloatArray?>,
+        vector: FloatArray,
+    ): Field<Double> = DSL.field("{0} <=> {1}", SQLDataType.DOUBLE, column, DSL.`val`(vector, column))
 }

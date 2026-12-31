@@ -33,10 +33,15 @@ import java.util.concurrent.atomic.AtomicInteger
         "RULEFINDER_READER_KEYS=$TEST_READER_KEY",
         "RULEFINDER_ADMIN_KEYS=$TEST_ADMIN_KEY",
         "RULEFINDER_PROFILE_DIRS=examples/profiles",
+        // Fake models instead of Ollama, and no background backfill: tests trigger it themselves.
+        "spring.ai.model.embedding=none",
+        "spring.ai.model.chat=none",
+        "rulefinder.ai.embedding.backfill-enabled=false",
+        "rulefinder.ai.embedding.query-timeout=1s",
     ],
 )
 @AutoConfigureMockMvc
-@Import(TestcontainersConfiguration::class)
+@Import(TestcontainersConfiguration::class, FakeAiConfiguration::class)
 abstract class IntegrationTest {
     @Autowired
     protected lateinit var mvc: MockMvc

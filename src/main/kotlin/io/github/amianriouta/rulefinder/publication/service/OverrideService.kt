@@ -6,9 +6,9 @@ import io.github.amianriouta.rulefinder.ruleset.model.Rule
 import io.github.amianriouta.rulefinder.ruleset.repository.RuleRepository
 import io.github.amianriouta.rulefinder.ruleset.service.RuleService
 import io.github.amianriouta.rulefinder.ruleset.service.RulesetService
+import io.github.amianriouta.rulefinder.search.service.EmbeddingService
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
 
 /**
  * A manual correction of a published rule's body. It records the hash of the source text it corrects, so
@@ -20,10 +20,11 @@ class OverrideService(
     private val rules: RuleService,
     private val ruleRepository: RuleRepository,
     private val repository: OverrideRepository,
+    private val embeddings: EmbeddingService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    @Transactional
+    /** Not transactional: the new text is embedded after it is saved, and never inside a transaction. */
     fun put(
         rulesetSlug: String,
         key: String,
@@ -34,10 +35,10 @@ class OverrideService(
         val baseHash = ruleRepository.contentHash(ruleset.id, key) ?: throw NotFoundException("Rule '$key' not found in '$rulesetSlug'")
         repository.upsert(ruleset.id, key, body.trim(), reason.trim(), baseHash)
         log.info("Override set for rule {} in ruleset {}", key, rulesetSlug)
+        embeddings.backfill(ruleset.id)
         return rules.get(rulesetSlug, key)
     }
 
-    @Transactional
     fun delete(
         rulesetSlug: String,
         key: String,
@@ -45,5 +46,6 @@ class OverrideService(
         val ruleset = rulesets.get(rulesetSlug)
         if (!repository.delete(ruleset.id, key)) throw NotFoundException("No override for rule '$key' in '$rulesetSlug'")
         log.info("Override removed for rule {} in ruleset {}", key, rulesetSlug)
+        embeddings.backfill(ruleset.id)
     }
 }

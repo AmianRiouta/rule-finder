@@ -15,6 +15,17 @@ spring:
   threads:
     virtual:
       enabled: true
+  ai:
+    ollama:
+      # Keep Ollama private: bind it to localhost or an internal network, never to a public interface.
+      base-url: ${RULEFINDER_OLLAMA_URL:http://localhost:11434}
+      init:
+        pull-model-strategy: never
+  http:
+    clients:
+      # Used by the Ollama client. Generous for models running mostly on the CPU.
+      connect-timeout: ${RULEFINDER_OLLAMA_CONNECT_TIMEOUT:5s}
+      read-timeout: ${RULEFINDER_OLLAMA_READ_TIMEOUT:5m}
   servlet:
     multipart:
       max-file-size: ${RULEFINDER_MAX_UPLOAD_SIZE:50MB}
@@ -50,8 +61,18 @@ rulefinder:
   ingestion:
     # Directories searched for import profiles (<name>.yml). Keep real profiles in the git-ignored data/.
     profile-dirs: ${RULEFINDER_PROFILE_DIRS:data/profiles}
+  ai:
+    embedding:
+      model: ${RULEFINDER_EMBEDDING_MODEL:bge-m3}
+      dimensions: ${RULEFINDER_EMBEDDING_DIMENSIONS:1024}   # must match the rule_embedding.embedding column
+      num-gpu: ${RULEFINDER_EMBEDDING_NUM_GPU:0}            # 0 keeps the embedding model on the CPU
+      keep-alive: ${RULEFINDER_EMBEDDING_KEEP_ALIVE:-1m}    # negative: stay loaded
+      batch-size: 16
+      query-timeout: 10s     # slower query embeddings make the search fall back to full text and titles
+      backfill-interval: 5m  # embeds texts left without a vector, for example while Ollama was down
   search:
     limit: 10                # results per search
     candidates: 50           # results taken from each retrieval method before fusion
     title-similarity: 0.5    # minimum trigram word similarity of a title (0 to 1)
+    vector-similarity: 0.4   # minimum cosine similarity of the vectors (-1 to 1); depends on the model, 0.4 suits bge-m3
     fusion-k: 60             # Reciprocal Rank Fusion constant

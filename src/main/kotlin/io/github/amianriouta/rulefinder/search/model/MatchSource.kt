@@ -7,4 +7,7 @@ enum class MatchSource {
 
     /** Trigram similarity on the title, which tolerates typos. */
     TITLE,
+
+    /** Semantic similarity of the embedding vectors, which finds rules worded differently from the query. */
+    VECTOR,
 }

@@ -9,20 +9,22 @@ import io.github.amianriouta.rulefinder.search.model.MatchSource
 import io.github.amianriouta.rulefinder.search.model.SearchHit
 import io.github.amianriouta.rulefinder.search.model.SearchProperties
 import io.github.amianriouta.rulefinder.search.model.SearchResponse
+import io.github.amianriouta.rulefinder.search.repository.EmbeddingRepository
 import io.github.amianriouta.rulefinder.search.repository.SearchRepository
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
 
 /** Runs each retrieval method, then merges their rankings with Reciprocal Rank Fusion. */
 @Service
 class SearchService(
     private val rulesets: RulesetService,
     private val repository: SearchRepository,
+    private val embeddings: EmbeddingService,
+    private val embeddingRepository: EmbeddingRepository,
     private val properties: SearchProperties,
 ) {
     private val fusion = RankFusion(properties.fusionK)
 
-    @Transactional(readOnly = true)
+    /** Not transactional: the query is embedded first, and the model is never called inside a transaction. */
     fun search(
         rulesetSlug: String,
         rawQuery: String,
@@ -37,13 +39,26 @@ class SearchService(
         if (scope != null && (scope.length > 64 || !InputPatterns.isSingleLine(scope))) throw InvalidRequestException("Invalid scope")
 
         val ruleset = rulesets.get(rulesetSlug)
+        val vector = embeddings.embedQuery(query)
         val lists =
-            listOf(
+            listOfNotNull(
                 RankedList(MatchSource.FULL_TEXT, repository.fullText(ruleset.id, scope, query, properties.candidates)),
                 RankedList(
                     MatchSource.TITLE,
                     repository.titles(ruleset.id, scope, query, properties.titleSimilarity, properties.candidates),
                 ),
+                vector?.let {
+                    val nearest =
+                        embeddingRepository.nearest(
+                            ruleset.id,
+                            scope,
+                            embeddings.modelName,
+                            it,
+                            properties.vectorSimilarity,
+                            properties.candidates,
+                        )
+                    RankedList(MatchSource.VECTOR, nearest)
+                },
             )
         val fused = fusion.fuse(lists, properties.limit)
         val candidates = repository.candidates(ruleset.id, fused.map { it.key })
@@ -53,7 +68,7 @@ class SearchService(
                     SearchHit(it.key, it.scope, it.section, it.title, it.page, excerpt(it.body), result.score, result.sources)
                 }
             }
-        return SearchResponse(query, scope, hits)
+        return SearchResponse(query, scope, hits, degraded = vector == null)
     }
 
     /** Cuts at a word boundary so the excerpt never ends in the middle of a word. */

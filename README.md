@@ -18,14 +18,14 @@ Work proceeds in milestones:
 | 1 | Project skeleton, database schema, security, CI | done |
 | 2 | Ingestion, diff, publication, overrides | done |
 | 3 | Full-text and trigram search, snapshot | done |
-| 4 | Embeddings and hybrid search | planned |
+| 4 | Embeddings and hybrid search | done |
 | 5 | Ask endpoint | planned |
 
 ## Requirements
 
 - Java 25 (Gradle downloads it through the toolchain if missing)
 - Docker, for PostgreSQL, the jOOQ code generation and the integration tests
-- Ollama with the chat and embedding models (from milestone 4)
+- Ollama with the embedding model (`ollama pull bge-m3`) and, from milestone 5, the chat model
 
 ## Quick start
 
@@ -148,10 +148,42 @@ curl -G -H "$READER" --data-urlencode "q=harvest fruit" --data-urlencode scope=c
      localhost:8080/api/v1/rulesets/example-game/search
 ```
 
-**Search** combines language-aware full-text search on titles and bodies (stemming in the language of
-each rule; quoted phrases, `or` and `-word` are supported) with trigram matching on titles, which tolerates
-typos. Both rankings are merged with Reciprocal Rank Fusion; each hit says which method found it. Tune it
-under `rulefinder.search` (`limit`, `candidates`, `title-similarity`, `fusion-k`).
+**Search** is hybrid. It combines three rankings, merged with Reciprocal Rank Fusion; each hit says which
+methods found it:
+
+- `FULL_TEXT`: language-aware full-text search on titles and bodies (stemming in the language of each
+  rule; quoted phrases, `or` and `-word` are supported);
+- `TITLE`: trigram matching on titles, which tolerates typos;
+- `VECTOR`: similarity of embedding vectors, which finds rules worded differently from the query.
+
+When the embedding model is down or slower than `rulefinder.ai.embedding.query-timeout`, the search still
+answers from the first two methods and the response says `"degraded": true`. Tune it under
+`rulefinder.search` (`limit`, `candidates`, `title-similarity`, `vector-similarity`, `fusion-k`).
+
+### Embeddings
+
+Vectors are computed locally by Ollama and stored by hash of the effective text (override included) and
+model name, so unchanged text is never embedded twice, even across rulesets. Publication embeds the missing
+texts first, outside any database transaction, then switches versions in one short transaction. If Ollama
+is down, the import is still published and a background task (`rulefinder.ai.embedding.backfill-interval`)
+embeds what is missing later. Overrides are embedded when they are saved.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `RULEFINDER_OLLAMA_URL` | `http://localhost:11434` | Ollama server; keep it private |
+| `RULEFINDER_EMBEDDING_MODEL` | `bge-m3` | Embedding model |
+| `RULEFINDER_EMBEDDING_DIMENSIONS` | `1024` | Vector size; must match the model and the database column |
+| `RULEFINDER_EMBEDDING_NUM_GPU` | `0` | GPU layers; `0` runs the embedding model on the CPU and leaves the GPU to the chat model |
+| `RULEFINDER_EMBEDDING_KEEP_ALIVE` | `-1m` | How long Ollama keeps the model loaded; negative keeps it loaded |
+| `RULEFINDER_OLLAMA_CONNECT_TIMEOUT`, `RULEFINDER_OLLAMA_READ_TIMEOUT` | `5s`, `5m` | Ollama HTTP timeouts |
+
+The application refuses to start when `RULEFINDER_EMBEDDING_DIMENSIONS` differs from the
+`rule_embedding.embedding` column, or from what the model produces when it can be reached. A model with
+another dimension needs a new Liquibase changeset for the column. Vectors of a previous model stay in the
+table unused; the backfill computes those of the new one.
+
+To keep both models loaded and avoid swapping, start Ollama with `OLLAMA_MAX_LOADED_MODELS=2` (the Compose
+file does).
 
 **Snapshots** give an offline client the whole ruleset:
 
@@ -178,8 +210,6 @@ which starts a temporary pgvector container, applies the changelog and runs the 
 `build/generated-sources/jooq`. The build runs it automatically, and only when the changelog or the
 generator changes.
 
-The `rule_embedding.embedding` column has a fixed dimension (1024). Using an embedding model with another
-dimension requires a new changeset.
 
 ## Development
 

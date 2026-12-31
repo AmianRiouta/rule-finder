@@ -6,6 +6,7 @@ import io.github.amianriouta.rulefinder.ingestion.model.ImportStatus
 import io.github.amianriouta.rulefinder.ingestion.service.ImportService
 import io.github.amianriouta.rulefinder.publication.model.DiffEntry
 import io.github.amianriouta.rulefinder.publication.repository.PublicationRepository
+import io.github.amianriouta.rulefinder.search.service.EmbeddingService
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DataAccessException
 import org.springframework.stereotype.Service
@@ -15,6 +16,7 @@ import java.sql.SQLException
 class PublicationService(
     private val repository: PublicationRepository,
     private val imports: ImportService,
+    private val embeddings: EmbeddingService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -23,9 +25,14 @@ class PublicationService(
         return repository.diff(batchId)
     }
 
+    /**
+     * Computes the missing vectors first, outside any transaction, then switches versions in one short
+     * transaction. When the embedding model is down the import is still published and backfilled later.
+     */
     fun publish(batchId: Long): ImportDetails {
         val current = imports.get(batchId)
         if (current.status != ImportStatus.DRAFT) throw ConflictException("Import $batchId is ${current.status}, not DRAFT")
+        if (!embeddings.embedBatch(batchId)) log.warn("Import {} is published without all its vectors; they will be backfilled", batchId)
         try {
             repository.publish(batchId)
         } catch (e: DataAccessException) {

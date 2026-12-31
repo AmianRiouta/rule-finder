@@ -36,6 +36,8 @@ val changelogDir = layout.projectDirectory.dir("src/main/resources/db/changelog"
 dependencies {
     // The Spring Boot BOM manages jOOQ, Liquibase and Testcontainers for the app and the generator alike.
     implementation(platform(SpringBootPlugin.BOM_COORDINATES))
+    implementation(platform(libs.spring.ai.bom))
+    implementation(libs.spring.ai.starter.model.ollama)
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.security)
     implementation(libs.spring.boot.starter.actuator)

@@ -10,6 +10,8 @@ data class SearchProperties(
     val candidates: Int = 50,
     /** Minimum trigram word similarity (0 to 1) for a title to match. */
     val titleSimilarity: Double = 0.5,
+    /** Minimum cosine similarity (-1 to 1) for a rule to be found by its vector. */
+    val vectorSimilarity: Double = 0.4,
     /** Reciprocal Rank Fusion constant. */
     val fusionK: Int = 60,
     val maxQueryLength: Int = 200,
