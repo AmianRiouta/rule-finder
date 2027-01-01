@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page(~{::title}, ~{::main})}">
+<head><title th:text="#{rulesets.title}"></title></head>
+<body>
+<main>
+    <h1 th:text="#{rulesets.title}"></h1>
+    <p th:if="${rulesets.isEmpty()}" th:text="#{rulesets.empty}"></p>
+    <table th:unless="${rulesets.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{rulesets.name}"></th>
+            <th th:text="#{rulesets.slug}"></th>
+            <th th:text="#{rulesets.language}"></th>
+            <th class="number" th:text="#{rulesets.imports}"></th>
+            <th class="number" th:text="#{rulesets.latestRelease}"></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="o : ${rulesets}">
+            <td><a th:href="@{/admin/rulesets/{slug}(slug=${o.ruleset.slug})}" th:text="${o.ruleset.name}"></a></td>
+            <td><code th:text="${o.ruleset.slug}"></code></td>
+            <td th:text="${o.ruleset.defaultLang}"></td>
+            <td class="number" th:text="${@formats.number(o.importCount)}"></td>
+            <td class="number" th:text="${o.latestRelease} ? ${@formats.number(o.latestRelease)} : #{common.none}"></td>
+        </tr>
+        </tbody>
+    </table>
+
+    <section class="panel">
+        <h2 th:text="#{rulesets.createTitle}"></h2>
+        <form method="post" th:action="@{/admin/rulesets}" class="stacked">
+            <label for="name" th:text="#{rulesets.name}"></label>
+            <input id="name" name="name" type="text" required maxlength="200" th:value="${form?.get('name')}">
+            <label for="slug" th:text="#{rulesets.slug}"></label>
+            <input id="slug" name="slug" type="text" required maxlength="64" pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                   aria-describedby="slug-help" th:value="${form?.get('slug')}">
+            <small id="slug-help" th:text="#{rulesets.slugHelp}"></small>
+            <label for="defaultLang" th:text="#{rulesets.language}"></label>
+            <select id="defaultLang" name="defaultLang" aria-describedby="lang-help">
+                <option th:each="l : ${languages}" th:value="${l}" th:text="${l}"
+                        th:selected="${l == (form?.get('defaultLang') ?: 'english')}"></option>
+            </select>
+            <small id="lang-help" th:text="#{rulesets.languageHelp}"></small>
+            <button type="submit" class="primary" th:text="#{rulesets.create}"></button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

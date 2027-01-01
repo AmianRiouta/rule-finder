@@ -25,6 +25,16 @@ class ConflictException(
     message: String,
 ) : ApiException(HttpStatus.CONFLICT, message)
 
+/** A draft reviewed before the ruleset was published again: its differences changed and need a new review. */
+class OutdatedReviewException(
+    message: String,
+) : ApiException(HttpStatus.CONFLICT, message)
+
+/** A publication that removes many rules needs an explicit confirmation. */
+class ConfirmationRequiredException(
+    message: String,
+) : ApiException(HttpStatus.BAD_REQUEST, message)
+
 class InvalidRequestException(
     message: String,
 ) : ApiException(HttpStatus.BAD_REQUEST, message)

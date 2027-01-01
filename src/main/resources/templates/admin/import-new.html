@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page(~{::title}, ~{::main})}">
+<head><title th:text="#{importNew.heading(${ruleset.name})}"></title></head>
+<body>
+<main>
+    <h1 th:text="#{importNew.heading(${ruleset.name})}"></h1>
+    <p class="notice">
+        <strong th:text="#{importNew.language(${ruleset.defaultLang})}"></strong>
+        <span th:text="#{importNew.languageHint}"></span>
+    </p>
+    <p th:if="${profiles.isEmpty()}" class="notice warning" th:text="#{importNew.noProfiles}"></p>
+
+    <form th:unless="${profiles.isEmpty()}" method="post" enctype="multipart/form-data" class="stacked"
+          th:action="@{/admin/rulesets/{slug}/imports(slug=${ruleset.slug})}">
+        <label for="profile" th:text="#{importNew.profile}"></label>
+        <select id="profile" name="profile" hx-trigger="change" hx-target="#file-fields" hx-swap="outerHTML"
+                th:hx-get="@{/admin/rulesets/{slug}/imports/new/files(slug=${ruleset.slug})}">
+            <option th:each="p : ${profiles}" th:value="${p.name}" th:selected="${p.name == profile?.name}"
+                    th:text="${p.name + ' (' + #messages.msg('format.' + p.format.name()) + ')'}"></option>
+        </select>
+
+        <label for="title" th:text="#{importNew.documentTitle}"></label>
+        <input id="title" name="title" type="text" required maxlength="200" th:value="${form?.get('title')}">
+        <label for="version" th:text="#{importNew.version}"></label>
+        <input id="version" name="version" type="text" maxlength="50" th:value="${form?.get('version')}">
+        <label for="publishedOn" th:text="#{importNew.publishedOn}"></label>
+        <input id="publishedOn" name="publishedOn" type="date" aria-describedby="date-help" th:value="${form?.get('publishedOn')}">
+        <small id="date-help" th:text="#{importNew.publishedOnHelp}"></small>
+        <label for="scope" th:text="#{importNew.scope}"></label>
+        <input id="scope" name="scope" type="text" maxlength="64" aria-describedby="scope-help"
+               th:placeholder="${profile?.scope ?: 'core'}" th:value="${form?.get('scope')}">
+        <small id="scope-help" th:text="#{importNew.scopeHelp}"></small>
+
+        <fieldset id="file-fields" th:fragment="files">
+            <legend th:text="#{importNew.files}"></legend>
+            <p th:if="${profile?.lang}" class="notice warning" th:text="#{importNew.profileLanguage(${profile.lang})}"></p>
+            <th:block th:if="${profile}" th:each="part, it : ${profile.parts}">
+                <label th:for="${'file-' + part}" th:text="${it.first} ? #{importNew.mainFile} : #{importNew.file(${part})}"></label>
+                <input type="file" required th:id="${'file-' + part}" th:name="${part}"
+                       th:accept="${profile.format.name() == 'PDF'} ? '.pdf,application/pdf' : '.csv,.tsv,.txt,text/csv,text/plain'">
+            </th:block>
+        </fieldset>
+
+        <button type="submit" class="primary" th:text="#{importNew.submit}"></button>
+    </form>
+</main>
+</body>
+</html>

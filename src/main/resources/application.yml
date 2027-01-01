@@ -26,6 +26,8 @@ spring:
     basename: i18n/messages
     fallback-to-system-locale: false
     encoding: UTF-8
+    # Every message goes through MessageFormat, with or without arguments: an apostrophe is always written ''.
+    always-use-message-format: true
   threads:
     virtual:
       enabled: true

@@ -33,16 +33,16 @@ class AdminLanguageIT : IntegrationTest() {
 
     @Test
     fun `pages follow the browser language, English by default`() {
-        assertThat(page("/admin").title()).isEqualTo("Administration")
-        assertThat(page("/admin").selectFirst("html")!!.attr("lang")).isEqualTo("en")
+        assertThat(page("/admin/rulesets").title()).isEqualTo("Rulesets")
+        assertThat(page("/admin/rulesets").selectFirst("html")!!.attr("lang")).isEqualTo("en")
 
-        val french = page("/admin", acceptLanguage = "fr-FR,fr;q=0.9,en;q=0.5")
+        val french = page("/admin/rulesets", acceptLanguage = "fr-FR,fr;q=0.9,en;q=0.5")
         assertThat(french.selectFirst("html")!!.attr("lang")).isEqualTo("fr")
         assertThat(french.selectFirst("button[name=lang][value=fr]")!!.hasAttr("disabled")).isTrue()
-        assertThat(french.text()).contains("Se déconnecter", "Accueil")
+        assertThat(french.text()).contains("Se déconnecter", "Jeux de règles")
 
         // A language without a translation falls back to English.
-        assertThat(page("/admin", acceptLanguage = "de-DE").selectFirst("html")!!.attr("lang")).isEqualTo("en")
+        assertThat(page("/admin/rulesets", acceptLanguage = "de-DE").selectFirst("html")!!.attr("lang")).isEqualTo("en")
     }
 
     @Test
@@ -79,8 +79,8 @@ class AdminLanguageIT : IntegrationTest() {
                 .andReturn()
                 .response
         assertThat(switched.getCookie("RULEFINDER_ADMIN_LANG")!!.value).isEqualTo("fr")
-        assertThat(page("/admin", acceptLanguage = "en", cookie = "fr").selectFirst("html")!!.attr("lang")).isEqualTo("fr")
-        assertThat(page("/admin", acceptLanguage = "fr", cookie = "en").selectFirst("html")!!.attr("lang")).isEqualTo("en")
+        assertThat(page("/admin/rulesets", acceptLanguage = "en", cookie = "fr").selectFirst("html")!!.attr("lang")).isEqualTo("fr")
+        assertThat(page("/admin/rulesets", acceptLanguage = "fr", cookie = "en").selectFirst("html")!!.attr("lang")).isEqualTo("en")
 
         // An unsupported language changes nothing.
         val ignored =

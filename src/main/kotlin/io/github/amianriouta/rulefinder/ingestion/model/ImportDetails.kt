@@ -16,6 +16,8 @@ data class ImportDetails(
     val document: DocumentInfo,
     val createdAt: OffsetDateTime,
     val publishedAt: OffsetDateTime?,
+    /** The release that published it. */
+    val release: Int?,
     val ruleCount: Int,
     val warnings: List<ImportWarning>,
 )

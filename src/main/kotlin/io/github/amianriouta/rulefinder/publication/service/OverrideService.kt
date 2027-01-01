@@ -2,6 +2,7 @@ package io.github.amianriouta.rulefinder.publication.service
 
 import io.github.amianriouta.rulefinder.config.api.NotFoundException
 import io.github.amianriouta.rulefinder.publication.model.OverrideResult
+import io.github.amianriouta.rulefinder.publication.model.OverrideState
 import io.github.amianriouta.rulefinder.publication.repository.OverrideRepository
 import io.github.amianriouta.rulefinder.ruleset.model.Rule
 import io.github.amianriouta.rulefinder.ruleset.service.RuleService
@@ -47,6 +48,14 @@ class OverrideService(
             }
         }
         return rules.get(rulesetSlug, key)
+    }
+
+    fun state(
+        rulesetSlug: String,
+        key: String,
+    ): OverrideState {
+        val ruleset = rulesets.get(rulesetSlug)
+        return repository.state(ruleset.id, key) ?: throw NotFoundException("Rule '$key' not found in '$rulesetSlug'")
     }
 
     fun delete(

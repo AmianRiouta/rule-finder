@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page(~{::title}, ~{::main})}">
+<head><title th:text="#{import.heading(${details.id})}"></title></head>
+<body>
+<main>
+    <p class="breadcrumb"><a th:href="@{/admin/rulesets/{slug}(slug=${ruleset.slug})}" th:text="${ruleset.name}"></a></p>
+    <h1><span th:text="#{import.heading(${details.id})}"></span> <span class="badge" th:classappend="${'status-' + details.status.name().toLowerCase()}" th:text="#{${'status.' + details.status.name()}}"></span></h1>
+
+    <dl class="facts">
+        <dt th:text="#{import.document}"></dt>
+        <dd><span th:text="${details.document.title}"></span> <span class="muted" th:if="${details.document.version}" th:text="${details.document.version}"></span></dd>
+        <dt th:text="#{import.officialDate}"></dt>
+        <dd th:text="${details.document.publishedOn} ? ${@formats.date(details.document.publishedOn)} : #{common.none}"></dd>
+        <dt th:text="#{import.scope}"></dt>
+        <dd><code th:text="${details.scope}"></code></dd>
+        <dt th:text="#{import.profile}"></dt>
+        <dd th:text="${details.profile}"></dd>
+        <dt th:text="#{import.uploaded}"></dt>
+        <dd th:text="${@formats.dateTime(details.createdAt)}"></dd>
+        <th:block th:if="${details.publishedAt}">
+            <dt th:text="#{import.published}"></dt>
+            <dd><span th:text="${@formats.dateTime(details.publishedAt)}"></span> <span th:if="${details.release}" th:text="#{import.release(${details.release})}"></span></dd>
+        </th:block>
+        <dt th:text="#{import.rules}"></dt>
+        <dd th:text="${@formats.number(details.ruleCount)}"></dd>
+    </dl>
+
+    <section id="import-status" th:fragment="status" hx-swap="outerHTML"
+             th:hx-get="${details.status.name() == 'PARSING'} ? @{/admin/imports/{id}/status(id=${details.id})} : null"
+             th:hx-trigger="${details.status.name() == 'PARSING'} ? 'every 1s' : null">
+        <th:block th:if="${details.status.name() == 'PARSING'}">
+            <p th:text="#{import.parsing}"></p>
+            <progress max="100" th:value="${details.progress ?: 0}" th:aria-label="#{import.progress(${details.progress ?: 0})}"></progress>
+            <span th:text="#{import.progress(${details.progress ?: 0})}"></span>
+            <a th:href="@{/admin/imports/{id}(id=${details.id})}" th:text="#{common.refresh}"></a>
+        </th:block>
+        <div th:if="${details.failure}" class="notice error" role="alert">
+            <p><strong th:text="#{import.failed}"></strong> <span th:text="#{${'failure.' + details.failure.code.name()}}"></span></p>
+            <details>
+                <summary th:text="#{common.details}"></summary>
+                <p lang="en" th:text="${details.failure.reason}"></p>
+            </details>
+        </div>
+    </section>
+
+    <section class="warnings" th:unless="${details.status.name() == 'PARSING' or details.status.name() == 'FAILED'}">
+        <h2 th:text="#{import.warnings}"></h2>
+        <p th:if="${details.warnings.isEmpty()}" th:text="#{import.noWarnings}"></p>
+        <ul th:unless="${details.warnings.isEmpty()}">
+            <li th:each="w : ${details.warnings}">
+                <strong th:text="#{${'warning.' + w.code.name()}}"></strong>
+                <code th:if="${w.ruleKey}" th:text="${w.ruleKey}"></code>
+                <span class="muted" lang="en" th:text="${w.detail}"></span>
+            </li>
+        </ul>
+    </section>
+
+    <section class="review" th:if="${preview}">
+        <h2 th:text="#{import.changes}"></h2>
+        <p th:if="${preview.publishedSinceDraft}" class="notice warning" th:text="#{import.publishedSinceDraft}"></p>
+        <p class="counts">
+            <span class="badge change-added" th:text="|#{change.ADDED} ${@formats.number(preview.added)}|"></span>
+            <span class="badge change-changed" th:text="|#{change.CHANGED} ${@formats.number(preview.changed)}|"></span>
+            <span class="badge change-removed" th:text="|#{change.REMOVED} ${@formats.number(preview.removed)}|"></span>
+        </p>
+        <div class="actions">
+            <a class="button primary" th:href="@{/admin/imports/{id}/publish(id=${details.id})}" th:text="#{import.publish}"></a>
+            <a class="button" th:href="@{/admin/imports/{id}/reject(id=${details.id})}" th:text="#{import.reject}"></a>
+        </div>
+
+        <form method="get" class="filters" th:action="@{/admin/imports/{id}(id=${details.id})}"
+              th:hx-get="@{/admin/imports/{id}(id=${details.id})}" hx-trigger="change, keyup delay:400ms"
+              hx-target="#changes" hx-select="#changes" hx-swap="outerHTML" hx-push-url="true">
+            <label for="change" th:text="#{import.filterChange}"></label>
+            <select id="change" name="change">
+                <option value="" th:text="#{common.all}"></option>
+                <option th:each="c : ${T(io.github.amianriouta.rulefinder.publication.model.ChangeType).values()}"
+                        th:value="${c.name()}" th:selected="${c == change}" th:text="#{${'change.' + c.name()}}"></option>
+            </select>
+            <label for="q" th:text="#{import.filterText}"></label>
+            <input id="q" name="q" type="search" maxlength="200" th:value="${q}">
+            <button type="submit" th:text="#{common.filter}"></button>
+        </form>
+
+        <div id="changes">
+            <p th:if="${entries.isEmpty()}" th:text="#{import.noChanges}"></p>
+            <article th:each="r : ${entries}" class="change" th:classappend="${'change-' + r.entry.change.name().toLowerCase()}"
+                     th:with="changed=${r.entry.change.name() == 'CHANGED'}, side=${r.entry.new ?: r.entry.old},
+                              lang=${@contentLanguage.tag(ruleset.defaultLang)}">
+                <header>
+                    <span class="badge" th:classappend="${'change-' + r.entry.change.name().toLowerCase()}" th:text="#{${'change.' + r.entry.change.name()}}"></span>
+                    <code th:text="${r.entry.ruleKey}"></code>
+                    <span class="muted" th:if="${changed and r.entry.old.page != r.entry.new.page}"
+                          th:text="#{import.pages(${r.entry.old.page ?: '–'}, ${r.entry.new.page ?: '–'})}"></span>
+                    <span class="muted" th:unless="${changed and r.entry.old.page != r.entry.new.page}"
+                          th:text="${side.page} ? #{import.page(${side.page})} : #{import.noPage}"></span>
+                    <span th:if="${r.entry.overridden}" class="badge warning" th:text="#{import.overridden}"></span>
+                    <a th:if="${r.entry.old}" th:href="@{/admin/rulesets/{slug}/rules/{key}(slug=${ruleset.slug},key=${r.entry.ruleKey})}" th:text="#{import.openRule}"></a>
+                </header>
+                <h3 th:if="${changed}" th:lang="${lang}"><th:block th:each="s : ${r.title}"><del th:if="${s.kind.name() == 'REMOVED'}" th:text="${s.text}"></del><ins th:if="${s.kind.name() == 'ADDED'}" th:text="${s.text}"></ins><span th:if="${s.kind.name() == 'SAME'}" th:text="${s.text}"></span></th:block></h3>
+                <h3 th:unless="${changed}" th:lang="${lang}" th:text="${side.title}"></h3>
+                <p class="text" th:lang="${lang}" th:if="${changed}"><th:block th:each="s : ${r.body}"><del th:if="${s.kind.name() == 'REMOVED'}" th:text="${s.text}"></del><ins th:if="${s.kind.name() == 'ADDED'}" th:text="${s.text}"></ins><span th:if="${s.kind.name() == 'SAME'}" th:text="${s.text}"></span></th:block></p>
+                <p class="text" th:lang="${lang}" th:unless="${changed}" th:text="${side.body}"></p>
+                <table th:unless="${r.attributes.isEmpty()}" class="attributes">
+                    <thead><tr><th th:text="#{import.attribute}"></th><th th:text="#{import.before}"></th><th th:text="#{import.after}"></th></tr></thead>
+                    <tbody>
+                    <tr th:each="a : ${r.attributes}">
+                        <td><code th:text="${a.name}"></code></td>
+                        <td th:lang="${lang}" th:text="${@formats.value(a.old)}"></td>
+                        <td th:lang="${lang}" th:text="${@formats.value(a.new)}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </article>
+        </div>
+    </section>
+</main>
+</body>
+</html>

@@ -14,6 +14,7 @@ class LoginController {
     fun login(authentication: Authentication?): String =
         if (authentication != null && authentication !is AnonymousAuthenticationToken) "redirect:/admin" else "admin/login"
 
+    /** The rulesets are the starting point. */
     @GetMapping
-    fun home(): String = "admin/home"
+    fun home(): String = "redirect:/admin/rulesets"
 }

@@ -1,9 +1,11 @@
 package io.github.amianriouta.rulefinder.ingestion.repository
 
+import io.github.amianriouta.rulefinder.config.api.Paging
 import io.github.amianriouta.rulefinder.config.db.generated.tables.references.CURRENT_RULE
 import io.github.amianriouta.rulefinder.config.db.generated.tables.references.IMPORT_BATCH
 import io.github.amianriouta.rulefinder.config.db.generated.tables.references.IMPORT_WARNING
 import io.github.amianriouta.rulefinder.config.db.generated.tables.references.RULESET
+import io.github.amianriouta.rulefinder.config.db.generated.tables.references.RULESET_RELEASE
 import io.github.amianriouta.rulefinder.config.db.generated.tables.references.RULE_REFERENCE
 import io.github.amianriouta.rulefinder.config.db.generated.tables.references.RULE_VERSION
 import io.github.amianriouta.rulefinder.config.db.generated.tables.references.SOURCE_DOCUMENT
@@ -12,6 +14,7 @@ import io.github.amianriouta.rulefinder.ingestion.model.FailureCode
 import io.github.amianriouta.rulefinder.ingestion.model.ImportDetails
 import io.github.amianriouta.rulefinder.ingestion.model.ImportFailure
 import io.github.amianriouta.rulefinder.ingestion.model.ImportStatus
+import io.github.amianriouta.rulefinder.ingestion.model.ImportSummary
 import io.github.amianriouta.rulefinder.ingestion.model.NewDraft
 import io.github.amianriouta.rulefinder.ingestion.model.NewImport
 import io.github.amianriouta.rulefinder.ingestion.parser.ImportWarning
@@ -247,13 +250,66 @@ class ImportRepository(
         }
     }
 
+    fun list(
+        rulesetId: Long,
+        paging: Paging,
+    ): List<ImportSummary> {
+        val ruleCount = ruleCount()
+        return dsl
+            .select(
+                IMPORT_BATCH.ID,
+                IMPORT_BATCH.SCOPE,
+                IMPORT_BATCH.STATUS,
+                IMPORT_BATCH.PROGRESS,
+                IMPORT_BATCH.PROFILE,
+                IMPORT_BATCH.CREATED_AT,
+                IMPORT_BATCH.PUBLISHED_AT,
+                SOURCE_DOCUMENT.TITLE,
+                SOURCE_DOCUMENT.VERSION,
+                SOURCE_DOCUMENT.PUBLISHED_ON,
+                RULESET_RELEASE.NUMBER,
+                ruleCount,
+            ).from(IMPORT_BATCH)
+            .join(SOURCE_DOCUMENT)
+            .on(SOURCE_DOCUMENT.ID.eq(IMPORT_BATCH.DOCUMENT_ID))
+            .leftJoin(RULESET_RELEASE)
+            .on(RULESET_RELEASE.BATCH_ID.eq(IMPORT_BATCH.ID))
+            .where(IMPORT_BATCH.RULESET_ID.eq(rulesetId))
+            .orderBy(IMPORT_BATCH.CREATED_AT.desc(), IMPORT_BATCH.ID.desc())
+            .limit(paging.size)
+            .offset(paging.offset)
+            .fetch { row ->
+                ImportSummary(
+                    id = row.get(IMPORT_BATCH.ID)!!,
+                    scope = row.get(IMPORT_BATCH.SCOPE)!!,
+                    status = ImportStatus.valueOf(row.get(IMPORT_BATCH.STATUS)!!),
+                    progress = row.get(IMPORT_BATCH.PROGRESS)?.toInt(),
+                    document =
+                        DocumentInfo(
+                            row.get(SOURCE_DOCUMENT.TITLE)!!,
+                            row.get(SOURCE_DOCUMENT.VERSION),
+                            row.get(SOURCE_DOCUMENT.PUBLISHED_ON),
+                        ),
+                    profile = row.get(IMPORT_BATCH.PROFILE),
+                    createdAt = row.get(IMPORT_BATCH.CREATED_AT)!!,
+                    publishedAt = row.get(IMPORT_BATCH.PUBLISHED_AT),
+                    ruleCount = row.get(ruleCount),
+                    release = row.get(RULESET_RELEASE.NUMBER),
+                )
+            }
+    }
+
+    fun count(rulesetId: Long): Long = dsl.fetchCount(IMPORT_BATCH, IMPORT_BATCH.RULESET_ID.eq(rulesetId)).toLong()
+
+    private fun ruleCount() =
+        DSL
+            .selectCount()
+            .from(RULE_VERSION)
+            .where(RULE_VERSION.BATCH_ID.eq(IMPORT_BATCH.ID))
+            .asField<Int>("rule_count")
+
     fun find(batchId: Long): ImportDetails? {
-        val ruleCount =
-            DSL
-                .selectCount()
-                .from(RULE_VERSION)
-                .where(RULE_VERSION.BATCH_ID.eq(IMPORT_BATCH.ID))
-                .asField<Int>("rule_count")
+        val ruleCount = ruleCount()
         val row =
             dsl
                 .select(
@@ -270,12 +326,15 @@ class ImportRepository(
                     SOURCE_DOCUMENT.PUBLISHED_ON,
                     IMPORT_BATCH.CREATED_AT,
                     IMPORT_BATCH.PUBLISHED_AT,
+                    RULESET_RELEASE.NUMBER,
                     ruleCount,
                 ).from(IMPORT_BATCH)
                 .join(RULESET)
                 .on(RULESET.ID.eq(IMPORT_BATCH.RULESET_ID))
                 .join(SOURCE_DOCUMENT)
                 .on(SOURCE_DOCUMENT.ID.eq(IMPORT_BATCH.DOCUMENT_ID))
+                .leftJoin(RULESET_RELEASE)
+                .on(RULESET_RELEASE.BATCH_ID.eq(IMPORT_BATCH.ID))
                 .where(IMPORT_BATCH.ID.eq(batchId))
                 .fetchOne() ?: return null
         val warnings =
@@ -304,6 +363,7 @@ class ImportRepository(
                 ),
             createdAt = row.get(IMPORT_BATCH.CREATED_AT)!!,
             publishedAt = row.get(IMPORT_BATCH.PUBLISHED_AT),
+            release = row.get(RULESET_RELEASE.NUMBER),
             ruleCount = row.get(ruleCount),
             warnings = warnings,
         )

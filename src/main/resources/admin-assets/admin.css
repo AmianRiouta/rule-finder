@@ -49,3 +49,64 @@ form.stacked button { margin-top: 0.8rem; justify-self: start; }
 .notice { padding: 0.6rem 0.9rem; border-radius: 6px; background: var(--surface); }
 .notice.error { background: var(--danger-surface); color: var(--danger); }
 .notice.warning { background: var(--warning-surface); }
+
+h2 { font-size: 1.2rem; margin: 2rem 0 0.6rem; }
+h3 { font-size: 1.05rem; margin: 0.4rem 0; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
+.muted { color: var(--muted); }
+.breadcrumb { margin: 0 0 0.4rem; }
+.messages { max-width: 72rem; margin: 1rem auto 0; padding: 0 2rem; }
+.messages .notice p, .notice p { margin: 0.2rem 0; }
+.notice.success { background: var(--added); }
+.panel { margin-top: 2rem; padding: 1rem 1.2rem; border: 1px solid var(--line); border-radius: 8px; }
+.panel.stale { border-color: var(--danger); }
+.actions { display: flex; gap: 0.8rem; align-items: center; margin: 1rem 0; flex-wrap: wrap; }
+form.inline { display: inline-flex; gap: 0.4rem; align-items: center; margin: 0; }
+a.button {
+    display: inline-block; padding: 0.35rem 0.8rem; border: 1px solid var(--line); border-radius: 6px;
+    text-decoration: none; color: var(--text); background: #fff;
+}
+a.button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+table { border-collapse: collapse; width: 100%; margin: 0.6rem 0; }
+th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th.number, td.number { text-align: right; }
+table.attributes { width: auto; min-width: 24rem; }
+caption { text-align: left; font-weight: 600; padding: 0.4rem 0; }
+
+dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1.2rem; margin: 1rem 0; }
+dl.facts dt { color: var(--muted); }
+dl.facts dd { margin: 0; }
+section.facts { display: flex; gap: 2rem; flex-wrap: wrap; margin: 1rem 0; }
+
+.badge {
+    display: inline-block; padding: 0.05rem 0.55rem; border-radius: 999px; font-size: 0.85rem;
+    background: var(--surface); border: 1px solid var(--line);
+}
+.badge.warning { background: var(--warning-surface); }
+.badge.status-draft { background: var(--warning-surface); }
+.badge.status-published { background: var(--added); }
+.badge.status-failed, .badge.status-rejected { background: var(--removed); }
+.badge.change-added { background: var(--added); }
+.badge.change-removed { background: var(--removed); }
+.badge.change-changed { background: var(--warning-surface); }
+
+.filters { display: flex; gap: 0.6rem; align-items: center; margin: 1rem 0; flex-wrap: wrap; }
+.filters input, .filters select { padding: 0.3rem 0.5rem; border: 1px solid var(--line); border-radius: 6px; }
+article.change { border: 1px solid var(--line); border-left-width: 4px; border-radius: 6px; padding: 0.6rem 1rem; margin: 0.8rem 0; }
+article.change-added { border-left-color: #2f9e44; }
+article.change-removed { border-left-color: var(--danger); }
+article.change-changed { border-left-color: #d9a400; }
+article.change header { display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap; }
+
+/* Rule text keeps its line breaks. It is always inserted as text, never as HTML. */
+.text { white-space: pre-wrap; }
+.text.source { color: var(--muted); }
+ins { background: var(--added); text-decoration: none; }
+del { background: var(--removed); }
+progress { width: 20rem; vertical-align: middle; }
+fieldset { border: 1px solid var(--line); border-radius: 6px; margin-top: 0.8rem; display: grid; gap: 0.4rem; }
+main.narrow-wide { max-width: 48rem; }
+.pager { display: flex; gap: 1rem; align-items: center; margin: 1rem 0; }
+del + ins { margin-left: 0.2em; }
+.panel > h2:first-child { margin-top: 0; }

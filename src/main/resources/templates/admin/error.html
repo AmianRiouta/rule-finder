@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page(~{::title}, ~{::main})}">
+<head><title th:text="#{error.title}"></title></head>
+<body>
+<main>
+    <h1 th:text="#{error.title}"></h1>
+    <div th:replace="~{admin/layout :: message(${error})}"></div>
+    <p><a th:href="@{/admin/rulesets}" th:text="#{nav.rulesets}"></a></p>
+</main>
+</body>
+</html>

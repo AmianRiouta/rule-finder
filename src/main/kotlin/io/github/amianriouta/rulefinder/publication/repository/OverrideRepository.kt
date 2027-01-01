@@ -5,7 +5,9 @@ import io.github.amianriouta.rulefinder.config.db.generated.tables.references.CU
 import io.github.amianriouta.rulefinder.config.db.generated.tables.references.RULESET
 import io.github.amianriouta.rulefinder.config.db.generated.tables.references.RULE_OVERRIDE
 import io.github.amianriouta.rulefinder.config.db.generated.tables.references.RULE_OVERRIDE_REVISION
+import io.github.amianriouta.rulefinder.config.db.generated.tables.references.RULE_VERSION
 import io.github.amianriouta.rulefinder.publication.model.OverrideResult
+import io.github.amianriouta.rulefinder.publication.model.OverrideState
 import io.github.amianriouta.rulefinder.release.model.ReleaseCause
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
@@ -89,6 +91,26 @@ class OverrideRepository(
             .set(RULE_OVERRIDE_REVISION.RULE_KEY, key)
             .execute()
         return true
+    }
+
+    /** The source text of a published rule and its override, or null when the rule is not published. */
+    fun state(
+        rulesetId: Long,
+        key: String,
+    ): OverrideState? {
+        val source =
+            dsl
+                .select(RULE_VERSION.BODY, RULE_VERSION.CONTENT_HASH)
+                .from(CURRENT_RULE)
+                .join(RULE_VERSION)
+                .on(RULE_VERSION.ID.eq(CURRENT_RULE.RULE_VERSION_ID))
+                .where(CURRENT_RULE.RULESET_ID.eq(rulesetId).and(CURRENT_RULE.RULE_KEY.eq(key)))
+                .fetchOne() ?: return null
+        val override =
+            find(rulesetId, key)?.let {
+                OverrideState.CurrentOverride(it.body, it.reason, it.updatedAt!!, it.baseHash != source.value2())
+            }
+        return OverrideState(source.value1()!!, override)
     }
 
     private fun lock(rulesetId: Long) {

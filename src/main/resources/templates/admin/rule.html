@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page(~{::title}, ~{::main})}">
+<head><title th:text="${rule.key}"></title></head>
+<body>
+<main th:with="lang=${@contentLanguage.tag(ruleset.defaultLang)}">
+    <p class="breadcrumb"><a th:href="@{/admin/rulesets/{slug}(slug=${ruleset.slug})}" th:text="${ruleset.name}"></a></p>
+    <h1 th:lang="${lang}" th:text="${rule.title}"></h1>
+
+    <dl class="facts">
+        <dt th:text="#{rule.key}"></dt>
+        <dd><code th:text="${rule.key}"></code></dd>
+        <dt th:text="#{rule.scope}"></dt>
+        <dd><code th:text="${rule.scope}"></code></dd>
+        <dt th:text="#{rule.section}"></dt>
+        <dd th:lang="${lang}" th:text="${rule.section}"></dd>
+        <dt th:text="#{rule.source}"></dt>
+        <dd>
+            <span th:text="${rule.source.title}"></span>
+            <span th:if="${rule.source.version}" th:text="#{rule.sourceVersion(${rule.source.version})}"></span>
+            <span th:if="${rule.source.publishedOn}" th:text="#{rule.officialDate(${@formats.date(rule.source.publishedOn)})}"></span>
+        </dd>
+        <dt th:text="#{rule.page}"></dt>
+        <dd th:text="${rule.page} ?: #{common.none}"></dd>
+        <dt th:text="#{rule.references}"></dt>
+        <dd>
+            <span th:if="${rule.references.isEmpty()}" th:text="#{common.none}"></span>
+            <a th:each="ref : ${rule.references}" th:href="@{/admin/rulesets/{slug}/rules/{key}(slug=${ruleset.slug},key=${ref})}" th:text="${ref}"></a>
+        </dd>
+    </dl>
+    <p class="muted" th:text="#{rule.release(${@formats.number(rule.release.number)})}"></p>
+
+    <section>
+        <h2 th:text="#{rule.text}"></h2>
+        <p th:if="${rule.overridden}" class="badge warning" th:text="#{rule.overridden}"></p>
+        <div th:if="${rule.overrideStale}" class="notice error stale" role="alert">
+            <p><strong th:text="#{rule.stale}"></strong></p>
+        </div>
+        <p class="text" th:lang="${lang}" th:text="${rule.body}"></p>
+        <table th:unless="${rule.attributes.isEmpty()}" class="attributes">
+            <caption th:text="#{rule.attributes}"></caption>
+            <tbody>
+            <tr th:each="a : ${rule.attributes}">
+                <th><code th:text="${a.key}"></code></th>
+                <td th:lang="${lang}" th:text="${@formats.value(a.value)}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="panel" th:classappend="${rule.overrideStale} ? 'stale' : ''">
+        <h2 th:text="#{override.heading}"></h2>
+        <p class="notice warning" th:text="#{override.publishesNow}"></p>
+        <p th:unless="${override.override}" th:text="#{override.none}"></p>
+        <p th:if="${override.override}" th:text="#{override.updated(${@formats.dateTime(override.override.updatedAt)}, ${override.override.reason})}"></p>
+        <th:block th:if="${override.override}">
+            <h3 th:text="#{rule.sourceText}"></h3>
+            <p class="text source" th:lang="${lang}" th:text="${override.sourceBody}"></p>
+        </th:block>
+        <form method="post" class="stacked" th:action="@{/admin/rulesets/{slug}/rules/{key}/override(slug=${ruleset.slug},key=${rule.key})}">
+            <label for="body" th:text="#{override.body}"></label>
+            <textarea id="body" name="body" rows="8" required th:lang="${lang}"
+                      th:text="${override.override} ? ${override.override.body} : ${override.sourceBody}"></textarea>
+            <label for="reason" th:text="#{override.reason}"></label>
+            <input id="reason" name="reason" type="text" required maxlength="500" th:value="${override.override?.reason}">
+            <button type="submit" class="primary" th:text="#{override.save}"></button>
+        </form>
+        <form th:if="${override.override}" method="post"
+              th:action="@{/admin/rulesets/{slug}/rules/{key}/override/delete(slug=${ruleset.slug},key=${rule.key})}">
+            <button type="submit" class="danger" th:text="#{override.delete}"></button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

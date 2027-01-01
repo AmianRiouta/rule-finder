@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page(~{::title}, ~{::main})}">
+<head><title th:text="${ruleset.name}"></title></head>
+<body>
+<main>
+    <h1><span th:text="${ruleset.name}"></span> <code th:text="${ruleset.slug}"></code></h1>
+
+    <section class="facts">
+        <div>
+            <span th:text="#{ruleset.language}"></span>
+            <strong th:text="${ruleset.defaultLang}"></strong>
+            <form th:if="${overview.importCount == 0}" method="post" class="inline"
+                  th:action="@{/admin/rulesets/{slug}/language(slug=${ruleset.slug})}">
+                <select name="defaultLang" th:aria-label="#{ruleset.language}">
+                    <option th:each="l : ${languages}" th:value="${l}" th:text="${l}" th:selected="${l == ruleset.defaultLang}"></option>
+                </select>
+                <button type="submit" th:text="#{ruleset.changeLanguage}"></button>
+            </form>
+            <small th:unless="${overview.importCount == 0}" th:text="#{ruleset.languageLocked}"></small>
+        </div>
+        <div th:text="${overview.latestRelease} ? #{ruleset.release(${@formats.number(overview.latestRelease)})} : #{ruleset.noRelease}"></div>
+    </section>
+
+    <div class="actions">
+        <a class="button primary" th:href="@{/admin/rulesets/{slug}/imports/new(slug=${ruleset.slug})}" th:text="#{ruleset.newImport}"></a>
+        <form method="get" class="inline" th:action="@{/admin/rulesets/{slug}/rules(slug=${ruleset.slug})}">
+            <label for="key" th:text="#{ruleset.findRule}"></label>
+            <input id="key" name="key" type="text" required maxlength="200" th:placeholder="#{ruleset.ruleKey}">
+            <button type="submit" th:text="#{ruleset.open}"></button>
+        </form>
+    </div>
+
+    <h2 th:text="#{ruleset.imports}"></h2>
+    <p th:if="${imports.items.isEmpty()}" th:text="#{ruleset.noImports}"></p>
+    <table th:unless="${imports.items.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{imports.document}"></th>
+            <th th:text="#{imports.scope}"></th>
+            <th th:text="#{imports.status}"></th>
+            <th th:text="#{imports.created}"></th>
+            <th class="number" th:text="#{imports.rules}"></th>
+            <th class="number" th:text="#{imports.release}"></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="i : ${imports.items}">
+            <td>
+                <a th:href="@{/admin/imports/{id}(id=${i.id})}" th:text="${i.document.title}"></a>
+                <span class="muted" th:if="${i.document.version}" th:text="${i.document.version}"></span>
+            </td>
+            <td><code th:text="${i.scope}"></code></td>
+            <td><span class="badge" th:classappend="${'status-' + i.status.name().toLowerCase()}" th:text="#{${'status.' + i.status.name()}}"></span></td>
+            <td th:text="${@formats.dateTime(i.createdAt)}"></td>
+            <td class="number" th:text="${@formats.number(i.ruleCount)}"></td>
+            <td class="number" th:text="${i.release} ? ${@formats.number(i.release)} : ''"></td>
+        </tr>
+        </tbody>
+    </table>
+    <nav class="pager" th:if="${imports.totalPages > 1}">
+        <a th:if="${imports.page > 0}" th:href="@{/admin/rulesets/{slug}(slug=${ruleset.slug},page=${imports.page - 1})}" th:text="#{common.previous}"></a>
+        <span th:text="#{common.pageOf(${imports.page + 1}, ${imports.totalPages})}"></span>
+        <a th:if="${imports.page + 1 < imports.totalPages}" th:href="@{/admin/rulesets/{slug}(slug=${ruleset.slug},page=${imports.page + 1})}" th:text="#{common.next}"></a>
+    </nav>
+</main>
+</body>
+</html>

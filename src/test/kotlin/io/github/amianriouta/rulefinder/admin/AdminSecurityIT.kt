@@ -59,7 +59,7 @@ class AdminSecurityIT : IntegrationTest() {
             }
         }
         val session = adminSession("10.1.0.1")
-        mvc.get("/admin") { this.session = session }.andExpect { status { isOk() } }
+        mvc.get("/admin/rulesets") { this.session = session }.andExpect { status { isOk() } }
         mvc.get("/api/v1/rulesets") { this.session = session }.andExpect { status { isUnauthorized() } }
         mvc
             .post("/api/v1/admin/rulesets") {
@@ -74,7 +74,7 @@ class AdminSecurityIT : IntegrationTest() {
     fun `signing in needs the right password, and signing out ends the session`() {
         signIn("wrong-password", "10.2.0.1").andExpect { redirectedUrl("/admin/login?error") }
         val session = adminSession("10.2.0.2")
-        val home = mvc.get("/admin") { this.session = session }.andExpect { status { isOk() } }
+        val home = mvc.get("/admin/rulesets") { this.session = session }.andExpect { status { isOk() } }
         assertThat(home.andReturn().response.contentAsString).contains(TEST_ADMIN_USERNAME)
 
         mvc
@@ -82,7 +82,7 @@ class AdminSecurityIT : IntegrationTest() {
                 this.session = session
                 with(csrf())
             }.andExpect { redirectedUrl("/admin/login?logout") }
-        mvc.get("/admin") { this.session = session }.andExpect { status { is3xxRedirection() } }
+        mvc.get("/admin/rulesets") { this.session = session }.andExpect { status { is3xxRedirection() } }
     }
 
     @Test
@@ -102,7 +102,7 @@ class AdminSecurityIT : IntegrationTest() {
         val page =
             Jsoup.parse(
                 mvc
-                    .get("/admin") { this.session = session }
+                    .get("/admin/rulesets") { this.session = session }
                     .andReturn()
                     .response.contentAsString,
             )

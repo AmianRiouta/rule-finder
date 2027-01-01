@@ -29,5 +29,15 @@ class AdminFormats {
 
     fun percent(value: Double?): String = value?.let { NumberFormat.getPercentInstance(locale()).format(it) }.orEmpty()
 
+    /** An attribute value as text: lists and objects (such as joined rows) are flattened, never shown as HTML. */
+    fun value(value: Any?): String =
+        when (value) {
+            null -> ""
+            is Map<*, *> -> value.entries.joinToString("; ") { (k, v) -> "$k: ${value(v)}" }
+            is Collection<*> -> value.joinToString(" | ") { value(it) }
+            is Number -> number(value)
+            else -> value.toString()
+        }
+
     private fun locale() = LocaleContextHolder.getLocale()
 }

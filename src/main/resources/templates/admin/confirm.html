@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page(~{::title}, ~{::main})}">
+<head><title th:text="${action == 'publish'} ? #{confirm.publishTitle(${details.id})} : #{confirm.rejectTitle(${details.id})}"></title></head>
+<body>
+<main class="narrow-wide">
+    <p class="breadcrumb"><a th:href="@{/admin/imports/{id}(id=${details.id})}" th:text="#{import.heading(${details.id})}"></a></p>
+
+    <th:block th:if="${action == 'publish'}">
+        <h1 th:text="#{confirm.publishTitle(${details.id})}"></h1>
+        <p th:text="#{confirm.summary(${@formats.number(preview.added)}, ${@formats.number(preview.changed)}, ${@formats.number(preview.removed)}, ${preview.scope})}"></p>
+        <p th:text="#{confirm.replaces(${@formats.number(preview.publishedRules)})}"></p>
+        <p><strong th:text="#{confirm.release(${@formats.number(preview.nextRelease)})}"></strong></p>
+        <p th:if="${preview.publishedSinceDraft}" class="notice warning" th:text="#{import.publishedSinceDraft}"></p>
+        <form method="post" class="stacked" th:action="@{/admin/imports/{id}/publish(id=${details.id})}">
+            <input type="hidden" name="reviewedRelease" th:value="${preview.reviewedRelease}">
+            <div th:if="${preview.largeRemoval}" class="notice error" role="alert">
+                <p th:text="#{confirm.largeRemoval(${@formats.number(preview.removed)}, ${@formats.number(preview.publishedRules)}, ${@formats.percent(preview.removedShare)})}"></p>
+                <label for="confirmation" th:text="#{confirm.typeSlug(${preview.ruleset})}"></label>
+                <input id="confirmation" name="confirmation" type="text" required autocomplete="off" th:pattern="${preview.ruleset}">
+            </div>
+            <div class="actions">
+                <button type="submit" th:class="${preview.largeRemoval} ? 'danger' : 'primary'" th:text="#{confirm.publish}"></button>
+                <a class="button" th:href="@{/admin/imports/{id}(id=${details.id})}" th:text="#{common.cancel}"></a>
+            </div>
+        </form>
+    </th:block>
+
+    <th:block th:if="${action == 'reject'}">
+        <h1 th:text="#{confirm.rejectTitle(${details.id})}"></h1>
+        <p th:text="#{confirm.rejectSummary(${@formats.number(preview.draftRules)})}"></p>
+        <form method="post" th:action="@{/admin/imports/{id}/reject(id=${details.id})}">
+            <div class="actions">
+                <button type="submit" class="danger" th:text="#{confirm.reject}"></button>
+                <a class="button" th:href="@{/admin/imports/{id}(id=${details.id})}" th:text="#{common.cancel}"></a>
+            </div>
+        </form>
+    </th:block>
+</main>
+</body>
+</html>

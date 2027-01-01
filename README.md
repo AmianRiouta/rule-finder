@@ -21,7 +21,7 @@ Work proceeds in milestones:
 | 4 | Embeddings and hybrid search | done |
 | 5 | Ask endpoint | done |
 | 6 | Rule history: releases and their API | done |
-| 7 | Admin web interface | in progress: background imports, security and languages done; pages next |
+| 7 | Admin web interface | in progress: import, review, publication and override pages done; releases and history pages next |
 
 ## Requirements
 
@@ -92,8 +92,8 @@ ADMIN="Authorization: Bearer $RULEFINDER_ADMIN_KEYS"
 # Upload (the main file always goes in the part "file")
 curl -H "$ADMIN" -F file=@data/rulebook.pdf -F profile=my-game -F title="Rulebook" -F version=2.1 \
      -F publishedOn=2026-06-01 localhost:8080/api/v1/admin/rulesets/example-game/imports
-curl -H "$ADMIN" localhost:8080/api/v1/admin/imports/1        # status, progress, rule count, warnings
-curl -H "$ADMIN" localhost:8080/api/v1/admin/imports/1/diff   # ADDED, CHANGED, REMOVED (text and attributes)
+curl -H "$ADMIN" localhost:8080/api/v1/admin/imports/1        # status, progress, rule count, warnings, release
+curl -H "$ADMIN" localhost:8080/api/v1/admin/imports/1/diff   # ADDED, CHANGED, REMOVED (text, attributes, page)
 curl -H "$ADMIN" -X POST localhost:8080/api/v1/admin/imports/1/publish   # or .../reject
 curl -H "$ADMIN" -X POST "localhost:8080/api/v1/admin/imports/1/publish?reviewedRelease=12"
 ```
@@ -282,7 +282,30 @@ never stored and cannot be recovered: releases before an override's last update 
 ## Admin interface
 
 A web interface for administrators, at `/admin`, served by the same application (Thymeleaf and htmx, all
-assets bundled: no Node build, no CDN). It uses the same services as the REST API.
+assets bundled: no Node build, no CDN). It uses the same services as the REST API, and every rule it
+applies (publication checks, confirmations, the language lock) lives in those services.
+
+**Pages.**
+
+- **Rulesets**: list and create them, with their content language. The language can change until the
+  ruleset has its first import, then never.
+- **Import**: choose the import profile (its file fields follow), the scope, the document title, version
+  and official date, then upload the files. The page shows the ruleset language; a document that seems to
+  be in another language gets a warning in the review.
+- **Import page**: parsing progress, polled every second, then the outcome: the failure with its reason, or
+  the review of the draft. The review shows the parsing warnings first, then the added, changed and
+  removed rules with their counts, filters by change and by key or title, the page of each rule, the
+  attributes that changed, and a word-level diff of changed text.
+- **Publish or reject**: a confirmation shows the rules affected and the release a publication creates.
+  When a draft removes more than 20% of the rules published in its scope, the ruleset identifier must be
+  typed to confirm. If the ruleset was published again since the review, the publication is refused and
+  the review is shown again with the recomputed differences.
+- **Imports**: the imports of each ruleset, newest first, with their status and release.
+- **Rule**: the current text, its source and attributes; create, edit or delete its override. A stale
+  override is highlighted, with the new source text. Saving or deleting an override publishes at once.
+
+Messages from the services (validation details, parsing warnings) are shown in English under a translated
+summary.
 
 **Account.** There is one account, set by `RULEFINDER_ADMIN_UI_USERNAME` and
 `RULEFINDER_ADMIN_UI_PASSWORD_HASH`. Only a BCrypt hash of the password is configured, never the password.

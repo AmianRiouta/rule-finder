@@ -54,6 +54,7 @@ dependencies {
     implementation(libs.jsoup)
     implementation(libs.htmx)
     implementation(libs.webjars.locator.lite)
+    implementation(libs.java.diff.utils)
     implementation(libs.kotlin.reflect)
     runtimeOnly(libs.postgresql)
 

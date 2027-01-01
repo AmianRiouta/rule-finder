@@ -4,12 +4,15 @@ import io.github.amianriouta.rulefinder.config.api.ConflictException
 import io.github.amianriouta.rulefinder.config.api.InputPatterns
 import io.github.amianriouta.rulefinder.config.api.InvalidRequestException
 import io.github.amianriouta.rulefinder.config.api.NotFoundException
+import io.github.amianriouta.rulefinder.config.api.Page
+import io.github.amianriouta.rulefinder.config.api.Paging
 import io.github.amianriouta.rulefinder.config.api.ServiceUnavailableException
 import io.github.amianriouta.rulefinder.ingestion.model.DocumentInfo
 import io.github.amianriouta.rulefinder.ingestion.model.FailureCode
 import io.github.amianriouta.rulefinder.ingestion.model.ImportDetails
 import io.github.amianriouta.rulefinder.ingestion.model.ImportFailure
 import io.github.amianriouta.rulefinder.ingestion.model.ImportRequest
+import io.github.amianriouta.rulefinder.ingestion.model.ImportSummary
 import io.github.amianriouta.rulefinder.ingestion.model.NewImport
 import io.github.amianriouta.rulefinder.ingestion.model.UploadedFile
 import io.github.amianriouta.rulefinder.ingestion.repository.ImportRepository
@@ -84,6 +87,15 @@ class ImportService(
     }
 
     fun get(id: Long): ImportDetails = repository.find(id) ?: throw NotFoundException("Import $id not found")
+
+    /** The imports of a ruleset, newest first, whatever their status. */
+    fun list(
+        rulesetSlug: String,
+        paging: Paging,
+    ): Page<ImportSummary> {
+        val ruleset = rulesets.get(rulesetSlug)
+        return Page.of(repository.list(ruleset.id, paging), paging, repository.count(ruleset.id))
+    }
 
     private fun duplicate(rulesetSlug: String) = ConflictException("This file was already imported into '$rulesetSlug'")
 
