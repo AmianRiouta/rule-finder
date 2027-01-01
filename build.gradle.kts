@@ -111,8 +111,23 @@ ktlint {
     }
 }
 
+// Netty (through the WebClient of the Ollama starter) loads a native DNS resolver on macOS: allowed explicitly,
+// or Java warns at startup, and will block it in a future release.
+val nativeAccess = "--enable-native-access=ALL-UNNAMED"
+
+tasks.bootRun {
+    jvmArgs(nativeAccess)
+}
+
+tasks.bootJar {
+    manifest {
+        attributes("Enable-Native-Access" to "ALL-UNNAMED")
+    }
+}
+
 tasks.test {
     useJUnitPlatform()
+    jvmArgs(nativeAccess)
     systemProperties("org.jooq.no-logo" to "true", "org.jooq.no-tips" to "true")
     systemProperty(
         "rulefinder.test.image",
