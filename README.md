@@ -34,8 +34,7 @@ Work proceeds in milestones:
 ```shell
 cp .env.example .env          # then set a database password and API keys
 docker compose up -d          # PostgreSQL + pgvector on 127.0.0.1:5432
-set -a; . ./.env; set +a
-./gradlew bootRun
+./gradlew bootRun             # reads .env from the working directory
 ```
 
 ```shell
@@ -51,7 +50,9 @@ web interface is at `/admin` (see [Admin interface](#admin-interface)).
 
 ## Configuration
 
-Settings come from environment variables (see `.env.example`) or any Spring Boot property source.
+Settings come from environment variables (see `.env.example`) or any Spring Boot property source. At
+startup, the application also reads `.env` from the working directory, with the lowest precedence: an
+environment variable or any other property source wins over it. The tests never read it.
 
 | Variable | Purpose |
 |---|---|
