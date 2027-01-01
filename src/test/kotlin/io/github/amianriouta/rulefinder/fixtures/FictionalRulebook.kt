@@ -90,17 +90,16 @@ object FictionalRulebook {
                                 "The player with the most points wins.",
                         ),
                     ),
+                // Edition 2 replaces the ties rule with a solo variant; edition 3 brings the ties rule back.
                 right =
-                    if (version == 1) {
-                        listOf(Heading("3.3 Ties"), Paragraph("Share the win."))
-                    } else {
-                        listOf(
-                            Heading("3.4 Solo Variant"),
-                            Paragraph(
-                                "Play against the night deck: reveal one night card after each of your turns and discard the seeds it names.",
-                            ),
-                        )
-                    },
+                    listOfNotNull(
+                        Heading("3.3 Ties").takeIf { version != 2 },
+                        Paragraph("Share the win.").takeIf { version != 2 },
+                        Heading("3.4 Solo Variant").takeIf { version >= 2 },
+                        Paragraph(
+                            "Play against the night deck: reveal one night card after each of your turns and discard the seeds it names.",
+                        ).takeIf { version >= 2 },
+                    ),
             ),
         )
 

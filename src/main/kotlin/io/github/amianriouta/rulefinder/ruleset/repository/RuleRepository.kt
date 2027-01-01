@@ -35,17 +35,6 @@ class RuleRepository(
         return record.toRule(references)
     }
 
-    /** Hash of the source text of the published rule, which an override records as its base. */
-    fun contentHash(
-        rulesetId: Long,
-        key: String,
-    ): String? =
-        dsl
-            .select(CURRENT_RULE.CONTENT_HASH)
-            .from(CURRENT_RULE)
-            .where(CURRENT_RULE.RULESET_ID.eq(rulesetId).and(CURRENT_RULE.RULE_KEY.eq(key)))
-            .fetchOne(CURRENT_RULE.CONTENT_HASH)
-
     private fun CurrentRuleRecord.toRule(references: List<String>) =
         Rule(
             key = ruleKey!!,
