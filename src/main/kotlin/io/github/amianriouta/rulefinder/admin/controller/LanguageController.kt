@@ -23,7 +23,11 @@ class LanguageController(
         response: HttpServletResponse,
     ): String {
         AdminWebConfig.supported(lang)?.let { localeResolver.setLocale(request, response, it) }
-        val target = redirect?.takeIf { it.startsWith("/admin") && '\\' !in it && it.none(Char::isISOControl) } ?: "/admin"
+        // Braces would be read as URI template variables by the redirect.
+        val target =
+            redirect?.takeIf { target ->
+                target.startsWith("/admin") && target.none { it == '\\' || it == '{' || it == '}' || it.isISOControl() }
+            } ?: "/admin"
         return "redirect:$target"
     }
 }

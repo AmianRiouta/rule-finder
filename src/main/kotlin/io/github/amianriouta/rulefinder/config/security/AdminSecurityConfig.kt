@@ -55,7 +55,11 @@ class AdminSecurityConfig {
             authorizeHttpRequests {
                 authorize(LOGIN, permitAll)
                 authorize(LANGUAGE, permitAll)
-                authorize("$ROOT/assets/**", permitAll)
+                // The sign-in page's assets: the application's own files and htmx. Other WebJars on the
+                // classpath (such as the API documentation's) are not served from here at all.
+                authorize("$ROOT/assets/webjars/htmx.org/**", permitAll)
+                authorize("$ROOT/assets/webjars/**", denyAll)
+                authorize("$ROOT/assets/*", permitAll)
                 authorize(anyRequest, hasRole(Role.ADMIN.name))
             }
             formLogin {

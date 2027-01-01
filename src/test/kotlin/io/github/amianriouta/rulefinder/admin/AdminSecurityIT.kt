@@ -35,6 +35,11 @@ class AdminSecurityIT : IntegrationTest() {
         mvc.get("/admin/assets/admin.css").andExpect { status { isOk() } }
         mvc.get("/admin/assets/admin.js").andExpect { status { isOk() } }
         mvc.get("/admin/assets/webjars/htmx.org/dist/htmx.min.js").andExpect { status { isOk() } }
+        mvc.get("/admin/assets/icon.svg").andExpect { status { isOk() } }
+        // Only htmx among the WebJars on the classpath, even for a signed-in admin.
+        mvc.get("/admin/assets/webjars/swagger-ui/index.html").andExpect { status { is3xxRedirection() } }
+        val session = adminSession("10.6.0.1")
+        mvc.get("/admin/assets/webjars/swagger-ui/index.html") { this.session = session }.andExpect { status { isForbidden() } }
 
         mvc.get("/admin").andExpect {
             status { is3xxRedirection() }
@@ -160,7 +165,8 @@ class AdminSecurityIT : IntegrationTest() {
 
     @Test
     fun `the language switch only goes back to admin pages`() {
-        listOf("https://elsewhere.example/", "//elsewhere.example/", "/api/v1/rulesets", "/admin\\@elsewhere").forEach { target ->
+        val outside = listOf("https://elsewhere.example/", "//elsewhere.example/", "/api/v1/rulesets", "/admin\\@elsewhere")
+        (outside + "/admin/{missing}").forEach { target ->
             mvc
                 .post("/admin/language") {
                     with(csrf())
