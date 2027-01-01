@@ -20,21 +20,30 @@ class PublicationService(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
+    /** Compared with the current publication of the same scope, so it is always up to date. */
     fun diff(batchId: Long): List<DiffEntry> {
-        imports.get(batchId)
+        val current = imports.get(batchId)
+        if (current.status in UNPARSED) throw ConflictException("Import $batchId is ${current.status}: it has no rules to compare")
         return repository.diff(batchId)
     }
 
     /**
-     * Computes the missing vectors first, outside any transaction, then switches versions in one short
-     * transaction. When the embedding model is down the import is still published and backfilled later.
+     * Only a parsed DRAFT can be published. Computes the missing vectors first, outside any transaction,
+     * then switches versions in one short transaction. When the embedding model is down the import is still
+     * published and backfilled later. With [reviewedRelease], the latest release when the diff was reviewed,
+     * the publication is refused if the ruleset was published again since: the diff must be reviewed again.
      */
-    fun publish(batchId: Long): ImportDetails {
+    fun publish(
+        batchId: Long,
+        reviewedRelease: Int? = null,
+    ): ImportDetails {
         val current = imports.get(batchId)
         if (current.status != ImportStatus.DRAFT) throw ConflictException("Import $batchId is ${current.status}, not DRAFT")
         if (!embeddings.embedBatch(batchId)) log.warn("Import {} is published without all its vectors; they will be backfilled", batchId)
         try {
-            repository.publish(batchId)
+            if (!repository.publish(batchId, reviewedRelease)) {
+                throw ConflictException("The ruleset was published again after release $reviewedRelease: review import $batchId again")
+            }
         } catch (e: DataAccessException) {
             throw raisedByProcedure(e)?.let(::ConflictException) ?: e
         } catch (e: org.jooq.exception.DataAccessException) {
@@ -65,5 +74,6 @@ class PublicationService(
 
     private companion object {
         const val RAISE_EXCEPTION = "P0001"
+        val UNPARSED = setOf(ImportStatus.PARSING, ImportStatus.FAILED)
     }
 }

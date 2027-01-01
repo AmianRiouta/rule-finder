@@ -4,11 +4,14 @@ import io.github.amianriouta.rulefinder.config.db.attributes
 import io.github.amianriouta.rulefinder.config.db.generated.routines.references.batchDiff
 import io.github.amianriouta.rulefinder.config.db.generated.routines.references.publishBatch
 import io.github.amianriouta.rulefinder.config.db.generated.tables.references.IMPORT_BATCH
+import io.github.amianriouta.rulefinder.config.db.generated.tables.references.RULESET
+import io.github.amianriouta.rulefinder.config.db.generated.tables.references.RULESET_RELEASE
 import io.github.amianriouta.rulefinder.config.db.generated.tables.references.RULE_OVERRIDE
 import io.github.amianriouta.rulefinder.ingestion.model.ImportStatus
 import io.github.amianriouta.rulefinder.publication.model.ChangeType
 import io.github.amianriouta.rulefinder.publication.model.DiffEntry
 import io.github.amianriouta.rulefinder.publication.model.RuleSide
+import io.github.amianriouta.rulefinder.release.model.ReleaseCause
 import org.jooq.DSLContext
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
@@ -45,9 +48,38 @@ class PublicationRepository(
         }
     }
 
-    /** Switches versions atomically; the procedure serializes publications within a ruleset. */
+    /**
+     * Switches versions atomically; the procedure serializes publications within a ruleset. With
+     * [reviewedRelease], the latest release the reviewer saw, it returns false without publishing when the
+     * ruleset was published again since then: the diff changed, and must be reviewed again. The check is made
+     * under the ruleset lock, so no publication can slip in between.
+     */
     @Transactional
-    fun publish(batchId: Long) = publishBatch(dsl.configuration(), batchId)
+    fun publish(
+        batchId: Long,
+        reviewedRelease: Int?,
+    ): Boolean {
+        if (reviewedRelease != null) {
+            val rulesetId = rulesetOf(batchId) ?: return false
+            dsl
+                .select(RULESET.ID)
+                .from(RULESET)
+                .where(RULESET.ID.eq(rulesetId))
+                .forUpdate()
+                .execute()
+            val publishedSince =
+                dsl.fetchExists(
+                    RULESET_RELEASE,
+                    RULESET_RELEASE.RULESET_ID
+                        .eq(rulesetId)
+                        .and(RULESET_RELEASE.CAUSE.eq(ReleaseCause.PUBLICATION.name))
+                        .and(RULESET_RELEASE.NUMBER.gt(reviewedRelease)),
+                )
+            if (publishedSince) return false
+        }
+        publishBatch(dsl.configuration(), batchId)
+        return true
+    }
 
     @Transactional
     fun reject(batchId: Long): Boolean =

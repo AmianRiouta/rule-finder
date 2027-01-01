@@ -5,6 +5,9 @@ spring:
     url: ${RULEFINDER_DB_URL:jdbc:postgresql://localhost:5432/rulefinder}
     username: ${RULEFINDER_DB_USER:rulefinder}
     password: ${RULEFINDER_DB_PASSWORD:}
+    hikari:
+      # Times are stored and returned in UTC, whatever the time zone of the server.
+      connection-init-sql: SET TIME ZONE 'UTC'
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
   jooq:
@@ -12,6 +15,17 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+    # The admin interface's assets, all bundled in the application: no CDN.
+    static-path-pattern: /admin/assets/**
+    webjars-path-pattern: /admin/assets/webjars/**
+  web:
+    resources:
+      static-locations: classpath:/admin-assets/
+  messages:
+    # Interface texts of the admin pages: messages.properties (English, the default) and messages_fr.properties.
+    basename: i18n/messages
+    fallback-to-system-locale: false
+    encoding: UTF-8
   threads:
     virtual:
       enabled: true
@@ -35,6 +49,18 @@ server:
   error:
     include-message: never
     include-stacktrace: never
+  servlet:
+    session:
+      # Only the admin interface has sessions; the REST API is stateless.
+      timeout: 30m
+      tracking-modes: cookie
+      cookie:
+        name: RULEFINDER_ADMIN_SESSION
+        path: /admin
+        http-only: true
+        same-site: strict
+        # Set RULEFINDER_ADMIN_UI_SECURE_COOKIE=false only for local development over plain HTTP.
+        secure: ${RULEFINDER_ADMIN_UI_SECURE_COOKIE:true}
 
 management:
   endpoints:
@@ -58,9 +84,19 @@ rulefinder:
     # Comma-separated, at least 32 characters each. Set them through the environment, never in this file.
     reader-keys: ${RULEFINDER_READER_KEYS:}
     admin-keys: ${RULEFINDER_ADMIN_KEYS:}
+  admin-ui:
+    # The one admin account of the web interface. The hash is a BCrypt hash (see the README); without both
+    # values, nobody can sign in. Never put a password or a hash in this file.
+    username: ${RULEFINDER_ADMIN_UI_USERNAME:}
+    password-hash: ${RULEFINDER_ADMIN_UI_PASSWORD_HASH:}
+    secure-cookie: ${RULEFINDER_ADMIN_UI_SECURE_COOKIE:true}
+    max-login-failures: 5    # per client address and per username, within the lockout period
+    login-lockout: 15m
   ingestion:
     # Directories searched for import profiles (<name>.yml). Keep real profiles in the git-ignored data/.
     profile-dirs: ${RULEFINDER_PROFILE_DIRS:data/profiles}
+    parallel-imports: 2      # imports parsed at the same time, in the background
+    queue-capacity: 10       # imports waiting to be parsed; more uploads get 503
   ai:
     embedding:
       model: ${RULEFINDER_EMBEDDING_MODEL:bge-m3}

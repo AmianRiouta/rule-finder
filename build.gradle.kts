@@ -40,6 +40,8 @@ dependencies {
     implementation(libs.spring.ai.starter.model.ollama)
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.security)
+    implementation(libs.spring.boot.starter.thymeleaf)
+    implementation(libs.thymeleaf.extras.springsecurity)
     implementation(libs.spring.boot.starter.actuator)
     implementation(libs.spring.boot.starter.validation)
     implementation(libs.spring.boot.starter.jooq)
@@ -50,6 +52,8 @@ dependencies {
     implementation(libs.pdfbox)
     implementation(libs.commons.csv)
     implementation(libs.jsoup)
+    implementation(libs.htmx)
+    implementation(libs.webjars.locator.lite)
     implementation(libs.kotlin.reflect)
     runtimeOnly(libs.postgresql)
 

@@ -21,6 +21,7 @@ Work proceeds in milestones:
 | 4 | Embeddings and hybrid search | done |
 | 5 | Ask endpoint | done |
 | 6 | Rule history: releases and their API | done |
+| 7 | Admin web interface | in progress: background imports, security and languages done; pages next |
 
 ## Requirements
 
@@ -45,7 +46,8 @@ curl -H "Authorization: Bearer $RULEFINDER_ADMIN_KEYS" -H 'Content-Type: applica
 curl -H "Authorization: Bearer $RULEFINDER_READER_KEYS" localhost:8080/api/v1/rulesets
 ```
 
-OpenAPI documentation is served at `/v3/api-docs` and `/swagger-ui.html` (a key is required).
+OpenAPI documentation is served at `/v3/api-docs` and `/swagger-ui.html` (a key is required). The admin
+web interface is at `/admin` (see [Admin interface](#admin-interface)).
 
 ## Configuration
 
@@ -58,6 +60,8 @@ Settings come from environment variables (see `.env.example`) or any Spring Boot
 | `RULEFINDER_ADMIN_KEYS` | Comma-separated API keys with read and admin access |
 | `RULEFINDER_MAX_UPLOAD_SIZE` | Maximum size of an uploaded file (default `50MB`) |
 | `RULEFINDER_PROFILE_DIRS` | Comma-separated directories holding import profiles (default `data/profiles`) |
+| `RULEFINDER_ADMIN_UI_USERNAME`, `RULEFINDER_ADMIN_UI_PASSWORD_HASH` | The admin interface's account: a username and a BCrypt hash of its password |
+| `RULEFINDER_ADMIN_UI_SECURE_COOKIE` | `false` only for local development over plain HTTP (default `true`) |
 
 ### Security
 
@@ -70,27 +74,50 @@ OpenID Connect can replace API keys later.
 Run the instance privately: neither PostgreSQL nor Ollama should be reachable from outside. The Compose
 file binds them to `127.0.0.1`.
 
+The admin interface has its own, separate security: see [Admin interface](#admin-interface). An API key
+never opens it, and its session never opens the API.
+
 ## Importing rules
 
-Imports follow a review workflow: **upload → DRAFT → review the diff → publish or reject**. A draft is
-written in one transaction after the file has been parsed, so a failed or bad import never touches
-published data. Publication switches versions atomically; previous versions are kept as `SUPERSEDED`.
+Imports follow a review workflow: **upload → PARSING → DRAFT → review the diff → publish or reject**.
+The upload is checked at once (fields, profile, file parts, type, size, duplicate file) and answered with
+**202 Accepted**, the import id and its `Location`; the files are then parsed in the background. Poll the
+import until its `status` is `DRAFT`, or `FAILED` with a `failure`. A draft is written in one transaction
+once the files are parsed, so a failed or bad import never touches published data. Only a parsed `DRAFT`
+can be published; publication switches versions atomically, and previous versions are kept as
+`SUPERSEDED`.
 
 ```shell
 ADMIN="Authorization: Bearer $RULEFINDER_ADMIN_KEYS"
 # Upload (the main file always goes in the part "file")
 curl -H "$ADMIN" -F file=@data/rulebook.pdf -F profile=my-game -F title="Rulebook" -F version=2.1 \
      -F publishedOn=2026-06-01 localhost:8080/api/v1/admin/rulesets/example-game/imports
-curl -H "$ADMIN" localhost:8080/api/v1/admin/imports/1        # status, rule count, review warnings
+curl -H "$ADMIN" localhost:8080/api/v1/admin/imports/1        # status, progress, rule count, warnings
 curl -H "$ADMIN" localhost:8080/api/v1/admin/imports/1/diff   # ADDED, CHANGED, REMOVED (text and attributes)
 curl -H "$ADMIN" -X POST localhost:8080/api/v1/admin/imports/1/publish   # or .../reject
+curl -H "$ADMIN" -X POST "localhost:8080/api/v1/admin/imports/1/publish?reviewedRelease=12"
 ```
 
-- The same file cannot be imported twice into a ruleset (SHA-256).
+- **Parsing** runs in the background, `rulefinder.ingestion.parallel-imports` at a time (default 2), with
+  `progress` as a percentage. When `queue-capacity` imports are already waiting (default 10), an upload is
+  refused with 503 and `Retry-After`.
+- **Failures** give a `code` (`UNREADABLE_FILE`, `NO_RULES`, `INTERRUPTED`, `SERVER_BUSY`, `UNEXPECTED`)
+  and a `reason` in English. An import still parsing when the server stops is marked `FAILED` with
+  `INTERRUPTED` at the next start, instead of staying stuck: upload the file again. This assumes a single
+  server per database.
+- The same file cannot be imported twice into a ruleset (SHA-256), except after a failed attempt, which
+  the new upload replaces.
+- **Outdated reviews**: `reviewedRelease` (optional) is the latest release when the diff was reviewed. If
+  the ruleset was published again since, the publication is refused with 409, and the diff, always
+  computed against the current publication, must be reviewed again. Override changes do not count: they
+  do not change the diff.
 - Each import belongs to a **scope** (`core`, `appendix`, `expansion:one`…), given by the upload or the
   profile. A rule key is unique across the published scopes of a ruleset.
 - Review warnings: duplicate keys (renamed `<key>-dup2`), rules without a source key, suspiciously short
-  or long rules, unresolved references, joined rows matching no rule, text outside any rule.
+  or long rules, unresolved references, joined rows matching no rule, text outside any rule, and text
+  that seems to be in another language than the one it will be searched in (`LANGUAGE_MISMATCH`). The
+  language check is local: it compares the share of stop words of each language in a sample of the text,
+  using PostgreSQL's own dictionaries.
 - **Overrides** correct a published rule without a new import:
   `PUT /api/v1/admin/rulesets/{slug}/overrides/{key}` with `{"body": "...", "reason": "..."}`, and
   `DELETE` to remove it. When a later import changes the corrected source text, the rule is reported
@@ -251,6 +278,45 @@ override revisions, and published or superseded imports with their rules and doc
 included) and current overrides become releases in chronological order, by publication date and by the
 override's last update. Earlier texts of an override, and overrides deleted before the upgrade, were
 never stored and cannot be recovered: releases before an override's last update show the source text.
+
+## Admin interface
+
+A web interface for administrators, at `/admin`, served by the same application (Thymeleaf and htmx, all
+assets bundled: no Node build, no CDN). It uses the same services as the REST API.
+
+**Account.** There is one account, set by `RULEFINDER_ADMIN_UI_USERNAME` and
+`RULEFINDER_ADMIN_UI_PASSWORD_HASH`. Only a BCrypt hash of the password is configured, never the password.
+Without both, nobody can sign in. Generate the hash with `htpasswd` (Apache tools), which prompts for the
+password so it stays out of the shell history:
+
+```shell
+htpasswd -nBC 12 "" | tr -d ':\r\n'
+# or, without Apache tools installed:
+docker run --rm -it httpd:2.4-alpine htpasswd -nBC 12 "" | tr -d ':\r\n'
+```
+
+The hash contains `$` characters: in `.env`, put it between single quotes.
+
+**Security.**
+
+- The admin pages have their own filter chain: form login with a session for the `ADMIN` role, separate
+  from the stateless REST API. An API key never opens `/admin`, and an admin session never opens the API.
+- The session cookie is `HttpOnly`, `SameSite=Strict`, limited to `/admin`, and `Secure` unless
+  `RULEFINDER_ADMIN_UI_SECURE_COOKIE=false` (local development over plain HTTP only). Sessions end after
+  30 minutes without activity.
+- Every form and every htmx request carries a CSRF token.
+- Sign-in is limited: after 5 failures within 15 minutes from one address, or for one username, sign-in
+  is refused until older failures expire (`rulefinder.admin-ui.max-login-failures`, `login-lockout`).
+  Failures are counted in memory. Behind a reverse proxy, let the application see client addresses
+  (`server.forward-headers-strategy=native`), or all clients share one count.
+- Only the health check, the sign-in page and its assets are public.
+- The pages allow scripts and styles from the application only (`Content-Security-Policy`). Imported
+  text is always escaped, never rendered as HTML.
+
+**Languages.** The interface is in English (default) and French. It follows the browser's language; the
+language switch stores a choice in a cookie. Dates and numbers follow the selected language, and times
+are shown in UTC (they are also stored and returned by the API in UTC). The interface language never
+changes rule content: rule text is marked with the language of its ruleset.
 
 ## Asking questions
 

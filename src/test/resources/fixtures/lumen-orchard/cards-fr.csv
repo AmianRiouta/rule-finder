@@ -1,0 +1,4 @@
+id;name;kind;cost;season;text;related
+papillon-lanterne;Papillon lanterne;Créature;2;été;"Un papillon attiré par la lumière des lanternes. Il ne quitte jamais le verger, et il revient toujours vers la lanterne la plus proche quand la nuit tombe sur les arbres.";poire-lumineuse
+poire-lumineuse;Poire lumineuse;Fruit;1;automne;"Elle mûrit après deux tours et rapporte le double des points pendant la nuit. Si elle est récoltée avant d'être mûre, le joueur la remet dans la pioche des graines.";
+tonneau-de-pluie;Tonneau de pluie;Outil;3;printemps;"Permet de garder jusqu'à trois jetons d'eau pour les tours suivants. Au début de chaque tour, le joueur peut dépenser un jeton pour arroser une parcelle de son choix.";

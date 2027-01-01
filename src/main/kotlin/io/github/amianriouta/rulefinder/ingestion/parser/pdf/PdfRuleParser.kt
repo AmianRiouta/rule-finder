@@ -17,12 +17,16 @@ class PdfParseException(
 class PdfRuleParser(
     private val config: PdfConfig,
 ) {
-    fun parse(bytes: ByteArray): ParseResult {
+    /** [progress] receives the percentage of pages read, after each page. */
+    fun parse(
+        bytes: ByteArray,
+        progress: (Int) -> Unit = {},
+    ): ParseResult {
         val pages =
             try {
                 Loader.loadPDF(bytes).use { document ->
                     if (document.isEncrypted) throw PdfParseException("Encrypted PDF files are not supported")
-                    GlyphCollector().collect(document)
+                    GlyphCollector(progress).collect(document)
                 }
             } catch (e: java.io.IOException) {
                 throw PdfParseException("The file is not a readable PDF", e)
@@ -32,13 +36,17 @@ class PdfRuleParser(
         return HeadingSplitter(config.headings, config.ignoreLines).split(lines.flatten())
     }
 
-    private class GlyphCollector : PDFTextStripper() {
+    private class GlyphCollector(
+        private val progress: (Int) -> Unit,
+    ) : PDFTextStripper() {
         private val pages = mutableListOf<PageGlyphs>()
+        private var pageCount = 1
         private var current = mutableListOf<Glyph>()
         private var width = 0f
 
         fun collect(document: PDDocument): List<PageGlyphs> {
             sortByPosition = false
+            pageCount = document.numberOfPages.coerceAtLeast(1)
             getText(document)
             return pages
         }
@@ -50,6 +58,7 @@ class PdfRuleParser(
 
         override fun endPage(page: PDPage) {
             pages += PageGlyphs(currentPageNo, width, current)
+            progress(currentPageNo * 100 / pageCount)
         }
 
         override fun processTextPosition(text: TextPosition) {

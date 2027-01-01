@@ -235,9 +235,7 @@ class ReleaseIT : IntegrationTest() {
         record()
         val cards =
             upload(slug, "lumen-orchard-cards", "Cards", csv("file", "cards-v1.csv"), csv("effects", "effects-v1.csv"), scope = "cards")
-                .andExpect { status { isCreated() } }
-                .body()["id"]
-                .asLong()
+                .parsed()
         publish(cards).andExpect { status { isOk() } }
         record()
 

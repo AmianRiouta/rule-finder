@@ -94,7 +94,12 @@ class ImportWorkflowIT : IntegrationTest() {
         val text = MockMultipartFile("file", "notes.pdf", "application/pdf", "just text".toByteArray())
         upload(slug, profile, "Fake", text).andExpect { status { isBadRequest() } }
         val corrupt = MockMultipartFile("file", "broken.pdf", "application/pdf", "%PDF-1.7 not really a pdf".toByteArray())
-        upload(slug, profile, "Broken", corrupt).andExpect { status { isUnprocessableContent() } }
+        // A file that passes the checks but cannot be parsed: accepted, then FAILED with a reason.
+        val broken = awaitParsed(upload(slug, profile, "Broken", corrupt).parsed())
+        assertThat(broken["status"].asString()).isEqualTo("FAILED")
+        assertThat(broken["failure"]["code"].asString()).isEqualTo("UNREADABLE_FILE")
+        assertThat(broken["failure"]["reason"].asString()).isEqualTo("The file is not a readable PDF")
+        assertThat(broken["ruleCount"].asInt()).isZero()
         val wrongPart = MockMultipartFile("other", "rulebook.pdf", "application/pdf", rulebook(2).bytes)
         upload(slug, profile, "Wrong part", wrongPart).andExpect { status { isBadRequest() } }
         upload(slug, "no-such-profile", "Unknown", rulebook(2)).andExpect { status { isBadRequest() } }
@@ -113,9 +118,7 @@ class ImportWorkflowIT : IntegrationTest() {
         publish(importRulebook(slug, 1)).andExpect { status { isOk() } }
         val expansion =
             upload(slug, "lumen-orchard-rulebook", "Expansion", rulebook(2), scope = "expansion")
-                .andExpect { status { isCreated() } }
-                .body()["id"]
-                .asLong()
+                .parsed()
         publish(expansion).andExpect {
             status { isConflict() }
             jsonPath("$.detail") { value(org.hamcrest.Matchers.containsString("already published in another scope")) }

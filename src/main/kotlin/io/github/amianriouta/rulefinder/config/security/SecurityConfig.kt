@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletResponse
 import org.slf4j.LoggerFactory
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.core.annotation.Order
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ProblemDetail
@@ -41,7 +42,9 @@ class SecurityConfig {
             .implies("READER")
             .build()
 
+    /** The REST API: every request that the admin interface's chain does not match. */
     @Bean
+    @Order(2)
     fun securityFilterChain(
         http: HttpSecurity,
         registry: ApiKeyRegistry,

@@ -8,6 +8,10 @@ data class ImportDetails(
     val ruleset: String,
     val scope: String,
     val status: ImportStatus,
+    /** Percentage of the parsing done; 100 once parsed. */
+    val progress: Int?,
+    /** Set when the status is FAILED. */
+    val failure: ImportFailure?,
     val profile: String?,
     val document: DocumentInfo,
     val createdAt: OffsetDateTime,

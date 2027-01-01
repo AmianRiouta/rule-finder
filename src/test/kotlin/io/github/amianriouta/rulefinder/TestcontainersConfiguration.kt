@@ -21,3 +21,7 @@ class TestcontainersConfiguration {
 
 const val TEST_READER_KEY = "reader-key-for-tests-0123456789abcdef"
 const val TEST_ADMIN_KEY = "admin-key-for-tests-0123456789abcdef"
+const val TEST_ADMIN_USERNAME = "test-admin"
+
+/** A fake password for the admin interface of the test server; its hash is computed when the tests start. */
+const val TEST_ADMIN_PASSWORD = "password-for-tests-only"

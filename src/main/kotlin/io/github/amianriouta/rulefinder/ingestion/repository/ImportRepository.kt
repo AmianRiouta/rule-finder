@@ -8,9 +8,12 @@ import io.github.amianriouta.rulefinder.config.db.generated.tables.references.RU
 import io.github.amianriouta.rulefinder.config.db.generated.tables.references.RULE_VERSION
 import io.github.amianriouta.rulefinder.config.db.generated.tables.references.SOURCE_DOCUMENT
 import io.github.amianriouta.rulefinder.ingestion.model.DocumentInfo
+import io.github.amianriouta.rulefinder.ingestion.model.FailureCode
 import io.github.amianriouta.rulefinder.ingestion.model.ImportDetails
+import io.github.amianriouta.rulefinder.ingestion.model.ImportFailure
 import io.github.amianriouta.rulefinder.ingestion.model.ImportStatus
 import io.github.amianriouta.rulefinder.ingestion.model.NewDraft
+import io.github.amianriouta.rulefinder.ingestion.model.NewImport
 import io.github.amianriouta.rulefinder.ingestion.parser.ImportWarning
 import io.github.amianriouta.rulefinder.ingestion.parser.ParsedRule
 import io.github.amianriouta.rulefinder.ingestion.parser.WarningCode
@@ -20,16 +23,56 @@ import org.jooq.impl.DSL
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.json.JsonMapper
+import java.time.OffsetDateTime
+
+enum class PreviousImport { NONE, FAILED, EXISTS }
 
 @Repository
 class ImportRepository(
     private val dsl: DSLContext,
     private val jsonMapper: JsonMapper,
 ) {
-    fun documentExists(
+    /** Whether the same file was imported before, and if so whether every attempt failed. */
+    fun previousImport(
         rulesetId: Long,
         sha256: String,
-    ): Boolean = dsl.fetchExists(SOURCE_DOCUMENT, SOURCE_DOCUMENT.RULESET_ID.eq(rulesetId).and(SOURCE_DOCUMENT.SHA256.eq(sha256)))
+    ): PreviousImport {
+        val statuses =
+            dsl
+                .select(IMPORT_BATCH.STATUS)
+                .from(SOURCE_DOCUMENT)
+                .join(IMPORT_BATCH)
+                .on(IMPORT_BATCH.DOCUMENT_ID.eq(SOURCE_DOCUMENT.ID))
+                .where(SOURCE_DOCUMENT.RULESET_ID.eq(rulesetId).and(SOURCE_DOCUMENT.SHA256.eq(sha256)))
+                .fetch(IMPORT_BATCH.STATUS)
+        return when {
+            statuses.isEmpty() -> PreviousImport.NONE
+            statuses.all { it == ImportStatus.FAILED.name } -> PreviousImport.FAILED
+            else -> PreviousImport.EXISTS
+        }
+    }
+
+    /** Removes the failed attempts at importing a file, so it can be imported again. They hold no rules. */
+    @Transactional
+    fun deleteFailed(
+        rulesetId: Long,
+        sha256: String,
+    ) {
+        val document =
+            dsl
+                .select(SOURCE_DOCUMENT.ID)
+                .from(SOURCE_DOCUMENT)
+                .where(SOURCE_DOCUMENT.RULESET_ID.eq(rulesetId).and(SOURCE_DOCUMENT.SHA256.eq(sha256)))
+                .forUpdate()
+                .fetchOne(SOURCE_DOCUMENT.ID) ?: return
+        dsl
+            .deleteFrom(IMPORT_BATCH)
+            .where(IMPORT_BATCH.DOCUMENT_ID.eq(document).and(IMPORT_BATCH.STATUS.eq(ImportStatus.FAILED.name)))
+            .execute()
+        if (!dsl.fetchExists(IMPORT_BATCH, IMPORT_BATCH.DOCUMENT_ID.eq(document))) {
+            dsl.deleteFrom(SOURCE_DOCUMENT).where(SOURCE_DOCUMENT.ID.eq(document)).execute()
+        }
+    }
 
     /** Keys published in the other scopes of the ruleset: valid targets for references. */
     fun publishedKeysOutside(
@@ -46,32 +89,62 @@ class ImportRepository(
 
     fun isTextSearchConfig(name: String): Boolean = dsl.fetchExists(DSL.table("pg_ts_config"), DSL.field("cfgname").eq(name))
 
-    /** Writes the whole draft in one transaction: a failure leaves nothing behind. */
+    /** The accepted upload, before parsing: its document and a PARSING import. */
     @Transactional
-    fun insertDraft(draft: NewDraft): Long {
+    fun insertParsing(upload: NewImport): Long {
         val documentId =
             dsl
                 .insertInto(SOURCE_DOCUMENT)
-                .set(SOURCE_DOCUMENT.RULESET_ID, draft.rulesetId)
-                .set(SOURCE_DOCUMENT.SCOPE, draft.scope)
-                .set(SOURCE_DOCUMENT.TITLE, draft.document.title)
-                .set(SOURCE_DOCUMENT.VERSION, draft.document.version)
-                .set(SOURCE_DOCUMENT.PUBLISHED_ON, draft.document.publishedOn)
-                .set(SOURCE_DOCUMENT.SHA256, draft.sha256)
+                .set(SOURCE_DOCUMENT.RULESET_ID, upload.rulesetId)
+                .set(SOURCE_DOCUMENT.SCOPE, upload.scope)
+                .set(SOURCE_DOCUMENT.TITLE, upload.document.title)
+                .set(SOURCE_DOCUMENT.VERSION, upload.document.version)
+                .set(SOURCE_DOCUMENT.PUBLISHED_ON, upload.document.publishedOn)
+                .set(SOURCE_DOCUMENT.SHA256, upload.sha256)
                 .returningResult(SOURCE_DOCUMENT.ID)
                 .fetchSingle()
                 .value1()!!
-        val batchId =
-            dsl
-                .insertInto(IMPORT_BATCH)
-                .set(IMPORT_BATCH.DOCUMENT_ID, documentId)
-                .set(IMPORT_BATCH.RULESET_ID, draft.rulesetId)
-                .set(IMPORT_BATCH.SCOPE, draft.scope)
-                .set(IMPORT_BATCH.PROFILE, draft.profile)
-                .returningResult(IMPORT_BATCH.ID)
-                .fetchSingle()
-                .value1()!!
+        return dsl
+            .insertInto(IMPORT_BATCH)
+            .set(IMPORT_BATCH.DOCUMENT_ID, documentId)
+            .set(IMPORT_BATCH.RULESET_ID, upload.rulesetId)
+            .set(IMPORT_BATCH.SCOPE, upload.scope)
+            .set(IMPORT_BATCH.PROFILE, upload.profile)
+            .set(IMPORT_BATCH.STATUS, ImportStatus.PARSING.name)
+            .set(IMPORT_BATCH.PROGRESS, 0.toShort())
+            .returningResult(IMPORT_BATCH.ID)
+            .fetchSingle()
+            .value1()!!
+    }
 
+    fun progress(
+        batchId: Long,
+        percent: Int,
+    ) {
+        dsl
+            .update(IMPORT_BATCH)
+            .set(IMPORT_BATCH.PROGRESS, percent.coerceIn(0, 100).toShort())
+            .where(IMPORT_BATCH.ID.eq(batchId).and(IMPORT_BATCH.STATUS.eq(ImportStatus.PARSING.name)))
+            .execute()
+    }
+
+    /**
+     * Saves the parsed rules and makes the import a DRAFT, in one transaction: a failure leaves nothing behind.
+     * False when the import is no longer PARSING, for example marked FAILED after a restart.
+     */
+    @Transactional
+    fun completeDraft(
+        batchId: Long,
+        draft: NewDraft,
+    ): Boolean {
+        val parsing =
+            dsl
+                .select(IMPORT_BATCH.ID)
+                .from(IMPORT_BATCH)
+                .where(IMPORT_BATCH.ID.eq(batchId).and(IMPORT_BATCH.STATUS.eq(ImportStatus.PARSING.name)))
+                .forUpdate()
+                .fetchOne()
+        if (parsing == null) return false
         draft.rules.chunked(500).forEach { chunk -> insertRules(batchId, draft.lang, chunk) }
         if (draft.warnings.isNotEmpty()) {
             dsl
@@ -79,8 +152,58 @@ class ImportRepository(
                 .valuesOfRows(draft.warnings.map { DSL.row(batchId, it.ruleKey, it.code.name, it.detail) })
                 .execute()
         }
-        return batchId
+        dsl
+            .update(IMPORT_BATCH)
+            .set(IMPORT_BATCH.STATUS, ImportStatus.DRAFT.name)
+            .set(IMPORT_BATCH.PROGRESS, 100.toShort())
+            .where(IMPORT_BATCH.ID.eq(batchId))
+            .execute()
+        return true
     }
+
+    /** Marks a PARSING import as FAILED. */
+    fun fail(
+        batchId: Long,
+        failure: ImportFailure,
+    ): Boolean =
+        dsl
+            .update(IMPORT_BATCH)
+            .set(IMPORT_BATCH.STATUS, ImportStatus.FAILED.name)
+            .set(IMPORT_BATCH.FAILURE_CODE, failure.code.name)
+            .set(IMPORT_BATCH.FAILURE_REASON, failure.reason)
+            .where(IMPORT_BATCH.ID.eq(batchId).and(IMPORT_BATCH.STATUS.eq(ImportStatus.PARSING.name)))
+            .execute() == 1
+
+    /** Marks as FAILED every import still PARSING that was created before this server started. */
+    fun failInterrupted(
+        startedAt: OffsetDateTime,
+        failure: ImportFailure,
+    ): List<Long> =
+        dsl
+            .update(IMPORT_BATCH)
+            .set(IMPORT_BATCH.STATUS, ImportStatus.FAILED.name)
+            .set(IMPORT_BATCH.FAILURE_CODE, failure.code.name)
+            .set(IMPORT_BATCH.FAILURE_REASON, failure.reason)
+            .where(IMPORT_BATCH.STATUS.eq(ImportStatus.PARSING.name).and(IMPORT_BATCH.CREATED_AT.lt(startedAt)))
+            .returningResult(IMPORT_BATCH.ID)
+            .fetch { it.value1()!! }
+
+    /**
+     * For each text search language with stop words, the share of the words of a sample that are stop
+     * words of that language: the language of a text has the highest share. Uses PostgreSQL's dictionaries.
+     */
+    fun stopWordShares(sample: String): Map<String, Double> =
+        dsl
+            .resultQuery(
+                """
+                SELECT c.cfgname::text, avg(CASE WHEN d.lexemes = '{}' THEN 1.0 ELSE 0.0 END)::float8
+                FROM pg_ts_config c
+                CROSS JOIN LATERAL ts_debug(c.oid::regconfig, {0}) d
+                WHERE c.cfgname <> 'simple' AND d.alias IN ('asciiword', 'word')
+                GROUP BY c.cfgname
+                """.trimIndent(),
+                DSL.value(sample),
+            ).fetchMap({ it.get(0, String::class.java) }, { it.get(1, Double::class.java) })
 
     private fun insertRules(
         batchId: Long,
@@ -138,6 +261,9 @@ class ImportRepository(
                     RULESET.SLUG,
                     IMPORT_BATCH.SCOPE,
                     IMPORT_BATCH.STATUS,
+                    IMPORT_BATCH.PROGRESS,
+                    IMPORT_BATCH.FAILURE_CODE,
+                    IMPORT_BATCH.FAILURE_REASON,
                     IMPORT_BATCH.PROFILE,
                     SOURCE_DOCUMENT.TITLE,
                     SOURCE_DOCUMENT.VERSION,
@@ -163,6 +289,12 @@ class ImportRepository(
             ruleset = row.get(RULESET.SLUG)!!,
             scope = row.get(IMPORT_BATCH.SCOPE)!!,
             status = ImportStatus.valueOf(row.get(IMPORT_BATCH.STATUS)!!),
+            progress = row.get(IMPORT_BATCH.PROGRESS)?.toInt(),
+            failure =
+                row
+                    .get(
+                        IMPORT_BATCH.FAILURE_CODE,
+                    )?.let { ImportFailure(FailureCode.valueOf(it), row.get(IMPORT_BATCH.FAILURE_REASON)!!) },
             profile = row.get(IMPORT_BATCH.PROFILE),
             document =
                 DocumentInfo(

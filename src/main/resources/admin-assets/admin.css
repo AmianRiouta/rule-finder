@@ -1,0 +1,51 @@
+/* Admin interface: desktop-first, no framework. */
+:root {
+    --text: #1f2328;
+    --muted: #59636e;
+    --line: #d1d9e0;
+    --surface: #f6f8fa;
+    --accent: #0b5cad;
+    --danger: #b42318;
+    --danger-surface: #fef3f2;
+    --warning-surface: #fffaeb;
+    --added: #e6f4ea;
+    --removed: #fdecea;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--text);
+    line-height: 1.5;
+}
+
+body { margin: 0; background: #fff; }
+main { max-width: 72rem; margin: 0 auto; padding: 1.5rem 2rem 3rem; }
+main.narrow { max-width: 24rem; }
+h1 { font-size: 1.6rem; margin: 0 0 1rem; }
+a { color: var(--accent); }
+
+.top {
+    display: flex; align-items: center; gap: 2rem;
+    padding: 0.6rem 2rem; border-bottom: 1px solid var(--line); background: var(--surface);
+}
+.brand { font-weight: 600; text-decoration: none; color: var(--text); }
+.main-nav { display: flex; gap: 1.2rem; flex: 1; }
+.tools { display: flex; align-items: center; gap: 1rem; margin-left: auto; }
+.tools form { display: flex; align-items: center; gap: 0.4rem; margin: 0; }
+.user { color: var(--muted); }
+
+button, input, select, textarea { font: inherit; }
+button {
+    padding: 0.35rem 0.8rem; border: 1px solid var(--line); border-radius: 6px;
+    background: #fff; cursor: pointer;
+}
+button:disabled { cursor: default; color: var(--muted); background: var(--surface); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+
+form.stacked { display: grid; gap: 0.4rem; }
+form.stacked input, form.stacked select, form.stacked textarea {
+    padding: 0.45rem 0.6rem; border: 1px solid var(--line); border-radius: 6px;
+}
+form.stacked button { margin-top: 0.8rem; justify-self: start; }
+
+.notice { padding: 0.6rem 0.9rem; border-radius: 6px; background: var(--surface); }
+.notice.error { background: var(--danger-surface); color: var(--danger); }
+.notice.warning { background: var(--warning-surface); }

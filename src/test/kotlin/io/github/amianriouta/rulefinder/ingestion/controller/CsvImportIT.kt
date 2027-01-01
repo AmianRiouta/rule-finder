@@ -12,9 +12,7 @@ class CsvImportIT : IntegrationTest() {
         cards: String,
     ): Long =
         upload(slug, profile, "Lumen Orchard Cards", csv("file", cards), csv("effects", "effects-v1.csv"))
-            .andExpect { status { isCreated() } }
-            .body()["id"]
-            .asLong()
+            .parsed()
 
     @Test
     fun `imports joined CSV files with attributes, references and HTML stripped`() {

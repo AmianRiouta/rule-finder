@@ -38,6 +38,9 @@ enum class WarningCode {
     UNRESOLVED_REFERENCE,
     UNMATCHED_JOIN_ROW,
     SKIPPED_TEXT,
+
+    /** The text seems to be in another language than the one it will be searched in. */
+    LANGUAGE_MISMATCH,
 }
 
 /** Shown to the reviewer of a draft. The detail never quotes rule text, only keys and figures. */

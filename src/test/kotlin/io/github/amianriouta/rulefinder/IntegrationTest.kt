@@ -1,6 +1,7 @@
 package io.github.amianriouta.rulefinder
 
 import io.github.amianriouta.rulefinder.fixtures.FictionalRulebook
+import org.assertj.core.api.Assertions.assertThat
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
@@ -8,7 +9,12 @@ import org.springframework.context.annotation.Import
 import org.springframework.core.io.ClassPathResource
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
+import org.springframework.mock.web.MockHttpSession
 import org.springframework.mock.web.MockMultipartFile
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.web.servlet.MockHttpServletRequestDsl
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActionsDsl
@@ -17,6 +23,7 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.multipart
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
+import org.springframework.test.web.servlet.request.RequestPostProcessor
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.util.concurrent.atomic.AtomicInteger
@@ -48,10 +55,33 @@ abstract class IntegrationTest {
     @Autowired
     protected lateinit var mvc: MockMvc
 
+    /** Signs in to the admin interface and returns the session. */
+    protected fun adminSession(address: String = "127.0.0.1"): MockHttpSession {
+        val result =
+            mvc
+                .post("/admin/login") {
+                    with(csrf())
+                    with(from(address))
+                    param("username", TEST_ADMIN_USERNAME)
+                    param("password", TEST_ADMIN_PASSWORD)
+                }.andExpect {
+                    status { is3xxRedirection() }
+                    redirectedUrl("/admin")
+                }.andReturn()
+        return result.request.session as MockHttpSession
+    }
+
     @Autowired
     protected lateinit var json: JsonMapper
 
     protected fun bearer(key: String) = "Bearer $key"
+
+    /** Sets the client address of a request. */
+    protected fun from(address: String) =
+        RequestPostProcessor { request ->
+            request.remoteAddr = address
+            request
+        }
 
     protected fun JsonNode.items(): List<JsonNode> = (0 until size()).map { get(it) }
 
@@ -100,11 +130,38 @@ abstract class IntegrationTest {
     protected fun importRulebook(
         slug: String,
         version: Int,
-    ): Long =
-        upload(slug, "lumen-orchard-rulebook", "Lumen Orchard Rulebook", rulebook(version), version = "v$version")
-            .andExpect { status { isCreated() } }
-            .body()["id"]
-            .asLong()
+    ): Long = upload(slug, "lumen-orchard-rulebook", "Lumen Orchard Rulebook", rulebook(version), version = "v$version").parsed()
+
+    /**
+     * Expects an upload to be accepted (202, PARSING), waits until the background parsing is over, and
+     * returns the import id. The import is then DRAFT or FAILED.
+     */
+    protected fun ResultActionsDsl.parsed(): Long {
+        val accepted =
+            andExpect {
+                status { isAccepted() }
+                header { exists(HttpHeaders.LOCATION) }
+            }.body()
+        assertThat(accepted["status"].asString()).isIn("PARSING", "DRAFT", "FAILED")
+        val id = accepted["id"].asLong()
+        awaitParsed(id)
+        return id
+    }
+
+    /** Polls the import until it is no longer PARSING, and returns its details. */
+    protected fun awaitParsed(id: Long): JsonNode {
+        val deadline =
+            System.nanoTime() +
+                java.time.Duration
+                    .ofSeconds(30)
+                    .toNanos()
+        while (true) {
+            val details = importDetails(id)
+            if (details["status"].asString() != "PARSING") return details
+            check(System.nanoTime() < deadline) { "Import $id is still PARSING" }
+            Thread.sleep(20)
+        }
+    }
 
     protected fun publish(id: Long): ResultActionsDsl = mvc.post("/api/v1/admin/imports/$id/publish") { asAdmin() }
 
@@ -140,7 +197,17 @@ abstract class IntegrationTest {
 
     protected fun MockHttpServletRequestDsl.asAdmin() = header(HttpHeaders.AUTHORIZATION, bearer(TEST_ADMIN_KEY))
 
-    private companion object {
-        val counter = AtomicInteger()
+    companion object {
+        private val counter = AtomicInteger()
+
+        /** The admin account of the web interface: only a hash of the password is configured, as in production. */
+        @JvmStatic
+        @DynamicPropertySource
+        fun adminAccount(registry: DynamicPropertyRegistry) {
+            registry.add("RULEFINDER_ADMIN_UI_USERNAME") { TEST_ADMIN_USERNAME }
+            registry.add("RULEFINDER_ADMIN_UI_PASSWORD_HASH") { adminPasswordHash }
+        }
+
+        private val adminPasswordHash: String by lazy { BCryptPasswordEncoder(4).encode(TEST_ADMIN_PASSWORD)!! }
     }
 }

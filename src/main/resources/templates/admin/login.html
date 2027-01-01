@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page(~{::title}, ~{::main})}">
+<head><title th:text="#{login.title}"></title></head>
+<body>
+<main class="narrow">
+    <h1 th:text="#{login.title}"></h1>
+    <p class="notice error" role="alert" th:if="${param.error}" th:text="#{login.error}"></p>
+    <p class="notice error" role="alert" th:if="${param.locked}" th:text="#{login.locked}"></p>
+    <p class="notice" role="status" th:if="${param.logout}" th:text="#{login.loggedOut}"></p>
+    <form method="post" th:action="@{/admin/login}" class="stacked">
+        <label for="username" th:text="#{login.username}"></label>
+        <input id="username" name="username" type="text" autocomplete="username" required autofocus>
+        <label for="password" th:text="#{login.password}"></label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button type="submit" class="primary" th:text="#{login.submit}"></button>
+    </form>
+</main>
+</body>
+</html>

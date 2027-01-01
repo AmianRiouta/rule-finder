@@ -1,6 +1,5 @@
 package io.github.amianriouta.rulefinder.ingestion.controller
 
-import io.github.amianriouta.rulefinder.config.api.InvalidRequestException
 import io.github.amianriouta.rulefinder.ingestion.model.ImportDetails
 import io.github.amianriouta.rulefinder.ingestion.model.ImportRequest
 import io.github.amianriouta.rulefinder.ingestion.model.UploadedFile
@@ -24,7 +23,8 @@ class ImportController(
     private val service: ImportService,
 ) {
     /**
-     * Uploads a document as a draft. The main file goes in the part `file`; files joined by a CSV profile go
+     * Uploads a document: 202 Accepted with the import, PARSING. Follow its status at `Location` until it is
+     * DRAFT, or FAILED with a reason. The main file goes in the part `file`; files joined by a CSV profile go
      * in the parts the profile names.
      */
     @PostMapping("/rulesets/{slug}/imports", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
@@ -41,7 +41,6 @@ class ImportController(
             request.multiFileMap.flatMap { (part, uploads) ->
                 uploads.map { UploadedFile(part, it.originalFilename ?: "", it.bytes) }
             }
-        if (files.isEmpty()) throw InvalidRequestException("No file uploaded")
         val details = service.import(slug, ImportRequest(profile, title, version, publishedOn, scope), files)
         val location =
             ServletUriComponentsBuilder
@@ -49,7 +48,7 @@ class ImportController(
                 .path("/api/v1/admin/imports/{id}")
                 .buildAndExpand(details.id)
                 .toUri()
-        return ResponseEntity.created(location).body(details)
+        return ResponseEntity.accepted().location(location).body(details)
     }
 
     @GetMapping("/imports/{id}")

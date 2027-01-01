@@ -83,9 +83,16 @@ class InjectionIT : IntegrationTest() {
         val slug = newRuleset()
         val title = "Edition $sql $script"
         val id =
-            upload(slug, "lumen-orchard-cards", title, cardsCsv("evil;\"$sql\";Kind;1;x;\"Body $sql\";"), noEffects, version = sql)
-                .andExpect { status { isCreated() } }
-                .body()
+            importDetails(
+                upload(
+                    slug,
+                    "lumen-orchard-cards",
+                    title,
+                    cardsCsv("evil;\"$sql\";Kind;1;x;\"Body $sql\";"),
+                    noEffects,
+                    version = sql,
+                ).parsed(),
+            )
         assertThat(id["document"]["title"].asString()).isEqualTo(title)
         assertThat(id["document"]["version"].asString()).isEqualTo(sql)
         publish(id["id"].asLong()).andExpect { status { isOk() } }
@@ -114,7 +121,7 @@ class InjectionIT : IntegrationTest() {
                 "t",
                 cardsCsv(row),
                 noEffects,
-            ).andExpect { status { isCreated() } }.body()["id"].asLong()
+            ).parsed()
         publish(id).andExpect { status { isOk() } }
         val rule = rule(slug, "card.xss").body()
         assertThat(rule["title"].asString()).isEqualTo("Name")
@@ -129,7 +136,7 @@ class InjectionIT : IntegrationTest() {
                 "ok;Fine;Kind;1;x;\"A long enough body\";",
                 "ctl;Bad\u0007Name;Kind;1;x;\"Body\u001Bwith\u0008controls\r\nand a line\";",
             )
-        val id = upload(slug, "lumen-orchard-cards", "t", controls, noEffects).andExpect { status { isCreated() } }.body()["id"].asLong()
+        val id = upload(slug, "lumen-orchard-cards", "t", controls, noEffects).parsed()
         publish(id).andExpect { status { isOk() } }
         val rule = rule(slug, "card.ctl").body()
         assertThat(rule["title"].asString()).isEqualTo("BadName")

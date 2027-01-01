@@ -142,6 +142,45 @@ class MigrationIT {
         }
     }
 
+    @Test
+    fun `rolling back the background imports removes the imports the previous schema cannot hold`() {
+        PostgreSQLContainer(pgvectorImage).use { fresh ->
+            fresh.start()
+            fresh.createConnection("").use { connection ->
+                update(connection)
+                execute(
+                    connection,
+                    """
+                    INSERT INTO ruleset (slug, name) VALUES ('orchard', 'Lumen Orchard');
+                    INSERT INTO source_document (ruleset_id, scope, title, sha256) VALUES
+                        (1, 'core', 'Parsing', repeat('a', 64)), (1, 'core', 'Failed', repeat('b', 64)), (1, 'core', 'Draft', repeat('c', 64));
+                    INSERT INTO import_batch (document_id, ruleset_id, scope, status, progress, failure_code, failure_reason) VALUES
+                        (1, 1, 'core', 'PARSING', 40, NULL, NULL),
+                        (2, 1, 'core', 'FAILED', NULL, 'NO_RULES', 'No rule found'),
+                        (3, 1, 'core', 'DRAFT', 100, NULL, NULL);
+                    INSERT INTO rule_version (batch_id, rule_key, section, title, body, position, lang)
+                        VALUES (3, 'core.1', 'Setup', 'First', 'Text.', 1, 'english');
+                    """.trimIndent(),
+                )
+                // A FAILED import needs its reason, and only FAILED ones have one.
+                assertThat(
+                    runCatching { execute(connection, "UPDATE import_batch SET failure_code = NULL WHERE id = 2") }.isFailure,
+                ).isTrue()
+                connection.rollback()
+
+                rollback(connection, 1)
+                assertThat(strings(connection, "SELECT status FROM import_batch")).containsExactly("DRAFT")
+                assertThat(strings(connection, "SELECT title FROM source_document")).containsExactly("Draft")
+                assertThat(columns(connection, "import_batch")).doesNotContain("progress", "failure_code", "failure_reason")
+                assertThat(runCatching { execute(connection, "UPDATE import_batch SET status = 'FAILED'") }.isFailure).isTrue()
+                connection.rollback()
+
+                update(connection)
+                assertThat(columns(connection, "import_batch")).contains("progress", "failure_code", "failure_reason")
+            }
+        }
+    }
+
     private fun releases(
         connection: Connection,
         ruleset: Long,

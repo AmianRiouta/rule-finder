@@ -60,9 +60,7 @@ class HybridSearchIT : IntegrationTest() {
         vararg rows: Pair<String, String>,
     ): Long =
         upload(slug, "lumen-orchard-cards", "Cards", cards(*rows), noEffects)
-            .andExpect { status { isCreated() } }
-            .body()["id"]
-            .asLong()
+            .parsed()
 
     private fun missing(slug: String) = repository.missingForPublished(embeddings.modelName, 1000, rulesets.get(slug).id).size
 

@@ -56,12 +56,10 @@ class ReleaseApiIT : IntegrationTest() {
         putOverride(slug, "core.1.2", correction).andExpect { status { isOk() } }
         deleteOverride(slug, "core.1.2").andExpect { status { isNoContent() } }
         upload(slug, "lumen-orchard-cards", "Cards", csv("file", "cards-v1.csv"), csv("effects", "effects-v1.csv"), scope = "cards")
-            .andExpect { status { isCreated() } }
+            .parsed()
         val rejected =
             upload(slug, "lumen-orchard-cards", "Cards", csv("file", "cards-v2.csv"), csv("effects", "effects-v1.csv"), scope = "more")
-                .andExpect { status { isCreated() } }
-                .body()["id"]
-                .asLong()
+                .parsed()
         reject(rejected).andExpect { status { isOk() } }
         return slug
     }

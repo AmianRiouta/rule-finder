@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:fragment="page(title, content)" th:lang="${#locale.language}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="_csrf" th:if="${_csrf}" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:if="${_csrf}" th:content="${_csrf.headerName}">
+    <title th:replace="${title}"></title>
+    <link rel="stylesheet" th:href="@{/admin/assets/admin.css}">
+    <script th:src="@{/admin/assets/webjars/htmx.org/dist/htmx.min.js}" defer></script>
+    <script th:src="@{/admin/assets/admin.js}" defer></script>
+</head>
+<body>
+<header class="top">
+    <a class="brand" th:href="@{/admin}" th:text="#{app.name}"></a>
+    <nav class="main-nav" th:if="${#authorization.expression('isAuthenticated()')}" th:aria-label="#{nav.label}">
+        <a th:href="@{/admin}" th:text="#{nav.home}"></a>
+    </nav>
+    <div class="tools">
+        <form class="language" method="post" th:action="@{/admin/language}">
+            <input type="hidden" name="redirect" th:value="${currentPath}">
+            <button type="submit" name="lang" value="en" lang="en" th:text="#{language.en}"
+                    th:disabled="${#locale.language == 'en'}"></button>
+            <button type="submit" name="lang" value="fr" lang="fr" th:text="#{language.fr}"
+                    th:disabled="${#locale.language == 'fr'}"></button>
+        </form>
+        <form class="logout" method="post" th:action="@{/admin/logout}" th:if="${#authorization.expression('isAuthenticated()')}">
+            <span class="user" th:text="${#authentication.name}"></span>
+            <button type="submit" th:text="#{nav.logout}"></button>
+        </form>
+    </div>
+</header>
+<main th:replace="${content}"></main>
+</body>
+</html>

@@ -153,7 +153,7 @@ class AskIT : IntegrationTest() {
                 "id;name;kind;cost;season;text;related\ntrick;Golden Trick;Fruit;1;x;\"Golden fruit points: $injection\";\n".toByteArray(),
             )
         val noEffects = MockMultipartFile("effects", "effects.csv", "text/csv", "card_id;timing;effect\n".toByteArray())
-        val id = upload(slug, "lumen-orchard-cards", "Cards", cards, noEffects).andExpect { status { isCreated() } }.body()["id"].asLong()
+        val id = upload(slug, "lumen-orchard-cards", "Cards", cards, noEffects).parsed()
         publish(id).andExpect { status { isOk() } }
 
         // A model that obeys the injected instruction.
