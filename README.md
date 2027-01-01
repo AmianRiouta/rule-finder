@@ -21,7 +21,7 @@ Work proceeds in milestones:
 | 4 | Embeddings and hybrid search | done |
 | 5 | Ask endpoint | done |
 | 6 | Rule history: releases and their API | done |
-| 7 | Admin web interface | in progress: import, review, publication and override pages done; releases and history pages next |
+| 7 | Admin web interface | done (no glossary: that feature does not exist yet) |
 
 ## Requirements
 
@@ -301,8 +301,13 @@ applies (publication checks, confirmations, the language lock) lives in those se
   typed to confirm. If the ruleset was published again since the review, the publication is refused and
   the review is shown again with the recomputed differences.
 - **Imports**: the imports of each ruleset, newest first, with their status and release.
+- **Releases**: the releases of each ruleset, newest first, with their number, date (on this server),
+  cause and source document or rule; each release shows the rules it added, changed or removed, with a
+  word-level diff of changed text.
 - **Rule**: the current text, its source and attributes; create, edit or delete its override. A stale
   override is highlighted, with the new source text. Saving or deleting an override publishes at once.
+  Below, the past versions of the rule, and the difference between any two of them. A removed rule keeps
+  its page, which says when it was removed; open it from a release or by its key. History is read-only.
 
 Messages from the services (validation details, parsing warnings) are shown in English under a translated
 summary.

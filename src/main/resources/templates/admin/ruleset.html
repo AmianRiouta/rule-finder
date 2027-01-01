@@ -18,14 +18,18 @@
             </form>
             <small th:unless="${overview.importCount == 0}" th:text="#{ruleset.languageLocked}"></small>
         </div>
-        <div th:text="${overview.latestRelease} ? #{ruleset.release(${@formats.number(overview.latestRelease)})} : #{ruleset.noRelease}"></div>
+        <div th:unless="${overview.latestRelease}" th:text="#{ruleset.noRelease}"></div>
+        <a th:if="${overview.latestRelease}" th:href="@{/admin/rulesets/{slug}/releases/{n}(slug=${ruleset.slug},n=${overview.latestRelease})}"
+           th:text="#{ruleset.release(${@formats.number(overview.latestRelease)})}"></a>
     </section>
 
     <div class="actions">
         <a class="button primary" th:href="@{/admin/rulesets/{slug}/imports/new(slug=${ruleset.slug})}" th:text="#{ruleset.newImport}"></a>
+        <a class="button" th:href="@{/admin/rulesets/{slug}/releases(slug=${ruleset.slug})}" th:text="#{ruleset.releases}"></a>
         <form method="get" class="inline" th:action="@{/admin/rulesets/{slug}/rules(slug=${ruleset.slug})}">
             <label for="key" th:text="#{ruleset.findRule}"></label>
-            <input id="key" name="key" type="text" required maxlength="200" th:placeholder="#{ruleset.ruleKey}">
+            <input id="key" name="key" type="text" required maxlength="200" aria-describedby="key-help" th:placeholder="#{ruleset.ruleKey}">
+            <small id="key-help" th:text="#{ruleset.findRuleHelp}"></small>
             <button type="submit" th:text="#{ruleset.open}"></button>
         </form>
     </div>

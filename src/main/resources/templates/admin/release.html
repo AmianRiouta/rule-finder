@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page(~{::title}, ~{::main})}">
+<head><title th:text="#{release.heading(${release.number})}"></title></head>
+<body>
+<main th:with="lang=${@contentLanguage.tag(ruleset.defaultLang)}">
+    <p class="breadcrumb">
+        <a th:href="@{/admin/rulesets/{slug}(slug=${ruleset.slug})}" th:text="${ruleset.name}"></a>
+        <a th:href="@{/admin/rulesets/{slug}/releases(slug=${ruleset.slug})}" th:text="#{ruleset.releases}"></a>
+    </p>
+    <h1 th:text="#{release.heading(${release.number})}"></h1>
+    <dl class="facts">
+        <dt th:text="#{releases.releasedAt}"></dt>
+        <dd th:text="${@formats.dateTime(release.releasedAt)}"></dd>
+        <dt th:text="#{releases.cause}"></dt>
+        <dd th:text="#{${'cause.' + release.cause.name()}}"></dd>
+        <th:block th:if="${release.document}">
+            <dt th:text="#{release.document}"></dt>
+            <dd>
+                <span th:text="${release.document.title}"></span>
+                <span class="muted" th:if="${release.document.version}" th:text="${release.document.version}"></span>
+                <code th:text="${release.document.scope}"></code>
+            </dd>
+            <dt th:text="#{release.officialDate}"></dt>
+            <dd th:text="${release.document.publishedOn} ? ${@formats.date(release.document.publishedOn)} : #{common.none}"></dd>
+        </th:block>
+        <th:block th:if="${release.ruleKey}">
+            <dt th:text="#{release.rule}"></dt>
+            <dd><a th:href="@{/admin/rulesets/{slug}/rules/{key}(slug=${ruleset.slug},key=${release.ruleKey})}"><code th:text="${release.ruleKey}"></code></a></dd>
+        </th:block>
+    </dl>
+    <nav class="pager">
+        <a th:if="${release.number > 1}" th:href="@{/admin/rulesets/{slug}/releases/{n}(slug=${ruleset.slug},n=${release.number - 1})}" th:text="#{release.previous}"></a>
+        <a th:if="${release.number < overview.latestRelease}" th:href="@{/admin/rulesets/{slug}/releases/{n}(slug=${ruleset.slug},n=${release.number + 1})}" th:text="#{release.next}"></a>
+    </nav>
+
+    <h2 th:text="#{release.changes(${@formats.number(changes.totalItems)})}"></h2>
+    <p th:if="${entries.isEmpty()}" th:text="#{release.noChanges}"></p>
+    <article th:each="v : ${entries}" class="change" th:classappend="${'change-' + v.change.change.name().toLowerCase()}"
+             th:with="changed=${v.change.change.name() == 'CHANGED'}, side=${v.change.new ?: v.change.old}">
+        <header>
+            <span class="badge" th:classappend="${'change-' + v.change.change.name().toLowerCase()}" th:text="#{${'change.' + v.change.change.name()}}"></span>
+            <a th:href="@{/admin/rulesets/{slug}/rules/{key}(slug=${ruleset.slug},key=${v.change.key})}"><code th:text="${v.change.key}"></code></a>
+            <span class="muted" th:text="${side.page} ? #{import.page(${side.page})} : #{import.noPage}"></span>
+            <span class="muted" th:text="${side.source.title + (side.source.version != null ? ' ' + side.source.version : '')}"></span>
+            <span th:if="${side.overridden}" class="badge warning" th:text="#{history.override}"></span>
+        </header>
+        <h3 th:if="${changed}" th:lang="${lang}"><th:block th:each="s : ${v.title}"><del th:if="${s.kind.name() == 'REMOVED'}" th:text="${s.text}"></del><ins th:if="${s.kind.name() == 'ADDED'}" th:text="${s.text}"></ins><span th:if="${s.kind.name() == 'SAME'}" th:text="${s.text}"></span></th:block></h3>
+        <h3 th:unless="${changed}" th:lang="${lang}" th:text="${side.title}"></h3>
+        <p class="text" th:lang="${lang}" th:if="${changed}"><th:block th:each="s : ${v.body}"><del th:if="${s.kind.name() == 'REMOVED'}" th:text="${s.text}"></del><ins th:if="${s.kind.name() == 'ADDED'}" th:text="${s.text}"></ins><span th:if="${s.kind.name() == 'SAME'}" th:text="${s.text}"></span></th:block></p>
+        <p class="text" th:lang="${lang}" th:unless="${changed}" th:text="${side.body}"></p>
+        <table th:unless="${v.attributes.isEmpty()}" class="attributes">
+            <thead><tr><th th:text="#{import.attribute}"></th><th th:text="#{import.before}"></th><th th:text="#{import.after}"></th></tr></thead>
+            <tbody>
+            <tr th:each="a : ${v.attributes}">
+                <td><code th:text="${a.name}"></code></td>
+                <td th:lang="${lang}" th:text="${@formats.value(a.old)}"></td>
+                <td th:lang="${lang}" th:text="${@formats.value(a.new)}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </article>
+    <nav class="pager" th:if="${changes.totalPages > 1}">
+        <a th:if="${changes.page > 0}" th:href="@{/admin/rulesets/{slug}/releases/{n}(slug=${ruleset.slug},n=${release.number},page=${changes.page - 1})}" th:text="#{common.previous}"></a>
+        <span th:text="#{common.pageOf(${changes.page + 1}, ${changes.totalPages})}"></span>
+        <a th:if="${changes.page + 1 < changes.totalPages}" th:href="@{/admin/rulesets/{slug}/releases/{n}(slug=${ruleset.slug},n=${release.number},page=${changes.page + 1})}" th:text="#{common.next}"></a>
+    </nav>
+</main>
+</body>
+</html>

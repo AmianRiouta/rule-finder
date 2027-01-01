@@ -1,73 +1,150 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page(~{::title}, ~{::main})}">
-<head><title th:text="${rule.key}"></title></head>
+<head><title th:text="${key}"></title></head>
 <body>
-<main th:with="lang=${@contentLanguage.tag(ruleset.defaultLang)}">
+<main th:with="lang=${@contentLanguage.tag(ruleset.defaultLang)}, ruleUrl=@{/admin/rulesets/{slug}/rules/{key}(slug=${ruleset.slug},key=${key})}">
     <p class="breadcrumb"><a th:href="@{/admin/rulesets/{slug}(slug=${ruleset.slug})}" th:text="${ruleset.name}"></a></p>
-    <h1 th:lang="${lang}" th:text="${rule.title}"></h1>
+    <h1 th:lang="${lang}" th:text="${rule != null} ? ${rule.title} : ${latest.title}"></h1>
+    <p><code th:text="${key}"></code></p>
 
-    <dl class="facts">
-        <dt th:text="#{rule.key}"></dt>
-        <dd><code th:text="${rule.key}"></code></dd>
-        <dt th:text="#{rule.scope}"></dt>
-        <dd><code th:text="${rule.scope}"></code></dd>
-        <dt th:text="#{rule.section}"></dt>
-        <dd th:lang="${lang}" th:text="${rule.section}"></dd>
-        <dt th:text="#{rule.source}"></dt>
-        <dd>
-            <span th:text="${rule.source.title}"></span>
-            <span th:if="${rule.source.version}" th:text="#{rule.sourceVersion(${rule.source.version})}"></span>
-            <span th:if="${rule.source.publishedOn}" th:text="#{rule.officialDate(${@formats.date(rule.source.publishedOn)})}"></span>
-        </dd>
-        <dt th:text="#{rule.page}"></dt>
-        <dd th:text="${rule.page} ?: #{common.none}"></dd>
-        <dt th:text="#{rule.references}"></dt>
-        <dd>
-            <span th:if="${rule.references.isEmpty()}" th:text="#{common.none}"></span>
-            <a th:each="ref : ${rule.references}" th:href="@{/admin/rulesets/{slug}/rules/{key}(slug=${ruleset.slug},key=${ref})}" th:text="${ref}"></a>
-        </dd>
-    </dl>
-    <p class="muted" th:text="#{rule.release(${@formats.number(rule.release.number)})}"></p>
+    <div th:unless="${rule}" class="notice warning removed" role="status">
+        <p th:text="#{rule.removed(${latest.removedInRelease}, ${@formats.dateTime(latest.removedAt)})}"></p>
+    </div>
 
-    <section>
-        <h2 th:text="#{rule.text}"></h2>
-        <p th:if="${rule.overridden}" class="badge warning" th:text="#{rule.overridden}"></p>
-        <div th:if="${rule.overrideStale}" class="notice error stale" role="alert">
-            <p><strong th:text="#{rule.stale}"></strong></p>
-        </div>
-        <p class="text" th:lang="${lang}" th:text="${rule.body}"></p>
-        <table th:unless="${rule.attributes.isEmpty()}" class="attributes">
-            <caption th:text="#{rule.attributes}"></caption>
+    <th:block th:if="${rule}">
+        <dl class="facts">
+            <dt th:text="#{rule.scope}"></dt>
+            <dd><code th:text="${rule.scope}"></code></dd>
+            <dt th:text="#{rule.section}"></dt>
+            <dd th:lang="${lang}" th:text="${rule.section}"></dd>
+            <dt th:text="#{rule.source}"></dt>
+            <dd>
+                <span th:text="${rule.source.title}"></span>
+                <span th:if="${rule.source.version}" th:text="#{rule.sourceVersion(${rule.source.version})}"></span>
+                <span th:if="${rule.source.publishedOn}" th:text="#{rule.officialDate(${@formats.date(rule.source.publishedOn)})}"></span>
+            </dd>
+            <dt th:text="#{rule.page}"></dt>
+            <dd th:text="${rule.page} ?: #{common.none}"></dd>
+            <dt th:text="#{rule.references}"></dt>
+            <dd>
+                <span th:if="${rule.references.isEmpty()}" th:text="#{common.none}"></span>
+                <a th:each="ref : ${rule.references}" th:href="@{/admin/rulesets/{slug}/rules/{key}(slug=${ruleset.slug},key=${ref})}" th:text="${ref}"></a>
+            </dd>
+        </dl>
+        <p class="muted" th:text="#{rule.release(${@formats.number(rule.release.number)})}"></p>
+
+        <section>
+            <h2 th:text="#{rule.text}"></h2>
+            <p th:if="${rule.overridden}" class="badge warning" th:text="#{rule.overridden}"></p>
+            <div th:if="${rule.overrideStale}" class="notice error stale" role="alert">
+                <p><strong th:text="#{rule.stale}"></strong></p>
+            </div>
+            <p class="text current" th:lang="${lang}" th:text="${rule.body}"></p>
+            <table th:unless="${rule.attributes.isEmpty()}" class="attributes">
+                <caption th:text="#{rule.attributes}"></caption>
+                <tbody>
+                <tr th:each="a : ${rule.attributes}">
+                    <th><code th:text="${a.key}"></code></th>
+                    <td th:lang="${lang}" th:text="${@formats.value(a.value)}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section class="panel" th:classappend="${rule.overrideStale} ? 'stale' : ''">
+            <h2 th:text="#{override.heading}"></h2>
+            <p class="notice warning" th:text="#{override.publishesNow}"></p>
+            <p th:unless="${override.override}" th:text="#{override.none}"></p>
+            <p th:if="${override.override}" th:text="#{override.updated(${@formats.dateTime(override.override.updatedAt)}, ${override.override.reason})}"></p>
+            <th:block th:if="${override.override}">
+                <h3 th:text="#{rule.sourceText}"></h3>
+                <p class="text source" th:lang="${lang}" th:text="${override.sourceBody}"></p>
+            </th:block>
+            <form method="post" class="stacked" th:action="@{/admin/rulesets/{slug}/rules/{key}/override(slug=${ruleset.slug},key=${rule.key})}">
+                <label for="body" th:text="#{override.body}"></label>
+                <textarea id="body" name="body" rows="8" required th:lang="${lang}"
+                          th:text="${override.override} ? ${override.override.body} : ${override.sourceBody}"></textarea>
+                <label for="reason" th:text="#{override.reason}"></label>
+                <input id="reason" name="reason" type="text" required maxlength="500" th:value="${override.override?.reason}">
+                <button type="submit" class="primary" th:text="#{override.save}"></button>
+            </form>
+            <form th:if="${override.override}" method="post"
+                  th:action="@{/admin/rulesets/{slug}/rules/{key}/override/delete(slug=${ruleset.slug},key=${rule.key})}">
+                <button type="submit" class="danger" th:text="#{override.delete}"></button>
+            </form>
+        </section>
+    </th:block>
+
+    <section id="version-diff" class="panel" th:if="${diff}">
+        <h2 th:text="#{history.compare}"></h2>
+        <form method="get" class="filters" th:action="${ruleUrl}" th:hx-get="${ruleUrl}" hx-trigger="change"
+              hx-target="#version-diff" hx-select="#version-diff" hx-swap="outerHTML" hx-push-url="true">
+            <input type="hidden" name="page" th:value="${history.page}">
+            <label for="from" th:text="#{history.from}"></label>
+            <select id="from" name="from">
+                <option th:each="v : ${versions}" th:value="${v.firstRelease}" th:selected="${v.firstRelease == diff.from.firstRelease}"
+                        th:text="${v.firstRelease == v.lastRelease} ? #{history.single(${v.firstRelease})} : #{history.period(${v.firstRelease}, ${v.lastRelease})}"></option>
+            </select>
+            <label for="to" th:text="#{history.to}"></label>
+            <select id="to" name="to">
+                <option th:each="v : ${versions}" th:value="${v.firstRelease}" th:selected="${v.firstRelease == diff.to.firstRelease}"
+                        th:text="${v.firstRelease == v.lastRelease} ? #{history.single(${v.firstRelease})} : #{history.period(${v.firstRelease}, ${v.lastRelease})}"></option>
+            </select>
+            <button type="submit" th:text="#{history.show}"></button>
+        </form>
+        <p th:if="${diff.from.firstRelease == diff.to.firstRelease}" th:text="#{history.sameVersion}"></p>
+        <h3 th:lang="${lang}"><th:block th:each="s : ${diff.title}"><del th:if="${s.kind.name() == 'REMOVED'}" th:text="${s.text}"></del><ins th:if="${s.kind.name() == 'ADDED'}" th:text="${s.text}"></ins><span th:if="${s.kind.name() == 'SAME'}" th:text="${s.text}"></span></th:block></h3>
+        <p class="text" th:lang="${lang}"><th:block th:each="s : ${diff.body}"><del th:if="${s.kind.name() == 'REMOVED'}" th:text="${s.text}"></del><ins th:if="${s.kind.name() == 'ADDED'}" th:text="${s.text}"></ins><span th:if="${s.kind.name() == 'SAME'}" th:text="${s.text}"></span></th:block></p>
+        <table th:unless="${diff.attributes.isEmpty()}" class="attributes">
+            <thead><tr><th th:text="#{import.attribute}"></th><th th:text="#{import.before}"></th><th th:text="#{import.after}"></th></tr></thead>
             <tbody>
-            <tr th:each="a : ${rule.attributes}">
-                <th><code th:text="${a.key}"></code></th>
-                <td th:lang="${lang}" th:text="${@formats.value(a.value)}"></td>
+            <tr th:each="a : ${diff.attributes}">
+                <td><code th:text="${a.name}"></code></td>
+                <td th:lang="${lang}" th:text="${@formats.value(a.old)}"></td>
+                <td th:lang="${lang}" th:text="${@formats.value(a.new)}"></td>
             </tr>
             </tbody>
         </table>
     </section>
 
-    <section class="panel" th:classappend="${rule.overrideStale} ? 'stale' : ''">
-        <h2 th:text="#{override.heading}"></h2>
-        <p class="notice warning" th:text="#{override.publishesNow}"></p>
-        <p th:unless="${override.override}" th:text="#{override.none}"></p>
-        <p th:if="${override.override}" th:text="#{override.updated(${@formats.dateTime(override.override.updatedAt)}, ${override.override.reason})}"></p>
-        <th:block th:if="${override.override}">
-            <h3 th:text="#{rule.sourceText}"></h3>
-            <p class="text source" th:lang="${lang}" th:text="${override.sourceBody}"></p>
-        </th:block>
-        <form method="post" class="stacked" th:action="@{/admin/rulesets/{slug}/rules/{key}/override(slug=${ruleset.slug},key=${rule.key})}">
-            <label for="body" th:text="#{override.body}"></label>
-            <textarea id="body" name="body" rows="8" required th:lang="${lang}"
-                      th:text="${override.override} ? ${override.override.body} : ${override.sourceBody}"></textarea>
-            <label for="reason" th:text="#{override.reason}"></label>
-            <input id="reason" name="reason" type="text" required maxlength="500" th:value="${override.override?.reason}">
-            <button type="submit" class="primary" th:text="#{override.save}"></button>
-        </form>
-        <form th:if="${override.override}" method="post"
-              th:action="@{/admin/rulesets/{slug}/rules/{key}/override/delete(slug=${ruleset.slug},key=${rule.key})}">
-            <button type="submit" class="danger" th:text="#{override.delete}"></button>
-        </form>
+    <section class="history">
+        <h2 th:text="#{history.heading(${@formats.number(history.totalItems)})}"></h2>
+        <p class="muted" th:text="#{history.readOnly}"></p>
+        <ol class="versions">
+            <li th:each="v : ${history.items}" class="version" th:classappend="${v.current} ? 'current' : ''">
+                <header>
+                    <a th:href="@{/admin/rulesets/{slug}/releases/{n}(slug=${ruleset.slug},n=${v.firstRelease})}"
+                       th:text="${v.firstRelease == v.lastRelease} ? #{history.single(${v.firstRelease})} : #{history.period(${v.firstRelease}, ${v.lastRelease})}"></a>
+                    <span th:if="${v.current}" class="badge status-published" th:text="#{history.current}"></span>
+                    <span th:if="${v.overridden}" class="badge warning" th:text="#{history.override}"></span>
+                    <a th:if="${v.removedInRelease}" class="badge status-rejected"
+                       th:href="@{/admin/rulesets/{slug}/releases/{n}(slug=${ruleset.slug},n=${v.removedInRelease})}"
+                       th:text="#{history.removedIn(${v.removedInRelease}, ${@formats.dateTime(v.removedAt)})}"></a>
+                </header>
+                <p class="muted meta">
+                    <span th:text="#{history.releasedAt(${@formats.dateTime(v.firstReleasedAt)})}"></span>
+                    <span th:text="${v.source.title}"></span>
+                    <span th:if="${v.source.version}" th:text="#{rule.sourceVersion(${v.source.version})}"></span>
+                    <span th:if="${v.source.publishedOn}" th:text="#{rule.officialDate(${@formats.date(v.source.publishedOn)})}"></span>
+                    <span th:text="${v.page} ? #{import.page(${v.page})} : #{import.noPage}"></span>
+                </p>
+                <h3 th:lang="${lang}" th:text="${v.title}"></h3>
+                <p class="text" th:lang="${lang}" th:text="${v.body}"></p>
+                <table th:unless="${v.attributes.isEmpty()}" class="attributes">
+                    <tbody>
+                    <tr th:each="a : ${v.attributes}">
+                        <th><code th:text="${a.key}"></code></th>
+                        <td th:lang="${lang}" th:text="${@formats.value(a.value)}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </li>
+        </ol>
+        <nav class="pager" th:if="${history.totalPages > 1}">
+            <a th:if="${history.page > 0}" th:href="@{/admin/rulesets/{slug}/rules/{key}(slug=${ruleset.slug},key=${key},page=${history.page - 1})}" th:text="#{common.previous}"></a>
+            <span th:text="#{common.pageOf(${history.page + 1}, ${history.totalPages})}"></span>
+            <a th:if="${history.page + 1 < history.totalPages}" th:href="@{/admin/rulesets/{slug}/rules/{key}(slug=${ruleset.slug},key=${key},page=${history.page + 1})}" th:text="#{common.next}"></a>
+        </nav>
     </section>
 </main>
 </body>

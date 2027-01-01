@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/layout :: page(~{::title}, ~{::main})}">
+<head><title th:text="#{releases.heading(${ruleset.name})}"></title></head>
+<body>
+<main>
+    <p class="breadcrumb"><a th:href="@{/admin/rulesets/{slug}(slug=${ruleset.slug})}" th:text="${ruleset.name}"></a></p>
+    <h1 th:text="#{releases.heading(${ruleset.name})}"></h1>
+    <p class="muted" th:text="#{releases.intro}"></p>
+    <p th:if="${releases.items.isEmpty()}" th:text="#{ruleset.noRelease}"></p>
+    <table th:unless="${releases.items.isEmpty()}">
+        <thead>
+        <tr>
+            <th class="number" th:text="#{releases.number}"></th>
+            <th th:text="#{releases.releasedAt}"></th>
+            <th th:text="#{releases.cause}"></th>
+            <th th:text="#{releases.source}"></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="r : ${releases.items}">
+            <td class="number"><a th:href="@{/admin/rulesets/{slug}/releases/{n}(slug=${ruleset.slug},n=${r.number})}" th:text="${@formats.number(r.number)}"></a></td>
+            <td th:text="${@formats.dateTime(r.releasedAt)}"></td>
+            <td th:text="#{${'cause.' + r.cause.name()}}"></td>
+            <td>
+                <th:block th:if="${r.document}">
+                    <span th:text="${r.document.title}"></span>
+                    <span class="muted" th:if="${r.document.version}" th:text="${r.document.version}"></span>
+                    <code th:text="${r.document.scope}"></code>
+                    <span class="muted" th:if="${r.document.publishedOn}" th:text="#{releases.officialDate(${@formats.date(r.document.publishedOn)})}"></span>
+                </th:block>
+                <a th:if="${r.ruleKey}" th:href="@{/admin/rulesets/{slug}/rules/{key}(slug=${ruleset.slug},key=${r.ruleKey})}"><code th:text="${r.ruleKey}"></code></a>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+    <nav class="pager" th:if="${releases.totalPages > 1}">
+        <a th:if="${releases.page > 0}" th:href="@{/admin/rulesets/{slug}/releases(slug=${ruleset.slug},page=${releases.page - 1})}" th:text="#{common.previous}"></a>
+        <span th:text="#{common.pageOf(${releases.page + 1}, ${releases.totalPages})}"></span>
+        <a th:if="${releases.page + 1 < releases.totalPages}" th:href="@{/admin/rulesets/{slug}/releases(slug=${ruleset.slug},page=${releases.page + 1})}" th:text="#{common.next}"></a>
+    </nav>
+</main>
+</body>
+</html>

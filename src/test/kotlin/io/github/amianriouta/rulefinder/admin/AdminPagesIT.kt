@@ -7,119 +7,17 @@ import io.github.amianriouta.rulefinder.config.db.generated.tables.references.SO
 import org.assertj.core.api.Assertions.assertThat
 import org.jooq.DSLContext
 import org.jsoup.Jsoup
-import org.jsoup.nodes.Document
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.http.HttpHeaders
-import org.springframework.mock.web.MockHttpSession
 import org.springframework.mock.web.MockMultipartFile
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf
-import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.multipart
 import org.springframework.test.web.servlet.post
 
-class AdminPagesIT : IntegrationTest() {
+class AdminPagesIT : AdminPageTest() {
     @Autowired
     private lateinit var dsl: DSLContext
-
-    private lateinit var session: MockHttpSession
-
-    @BeforeEach
-    fun signIn() {
-        session = adminSession("10.20.0.1")
-    }
-
-    private fun html(
-        path: String,
-        language: String = "en",
-    ): String =
-        mvc
-            .get(path) {
-                session = this@AdminPagesIT.session
-                header(HttpHeaders.ACCEPT_LANGUAGE, language)
-            }.andExpect { status { isOk() } }
-            .andReturn()
-            .response.contentAsString
-
-    private fun page(
-        path: String,
-        language: String = "en",
-    ): Document = Jsoup.parse(html(path, language))
-
-    private fun submit(
-        path: String,
-        vararg params: Pair<String, String>,
-    ): ResultActionsDsl =
-        mvc.post(path) {
-            session = this@AdminPagesIT.session
-            with(csrf())
-            params.forEach { (name, value) -> param(name, value) }
-        }
-
-    /** Follows a redirect and returns the page, with its one-time message. */
-    private fun ResultActionsDsl.follow(): Document {
-        val result = andExpect { status { is3xxRedirection() } }.andReturn()
-        val html =
-            mvc
-                .get(result.response.redirectedUrl!!) {
-                    session = this@AdminPagesIT.session
-                    flashAttrs = result.flashMap
-                }.andReturn()
-                .response.contentAsString
-        return Jsoup.parse(html)
-    }
-
-    private fun uploadPage(
-        slug: String,
-        profile: String,
-        title: String,
-        vararg files: MockMultipartFile,
-        version: String? = null,
-        scope: String? = null,
-    ): ResultActionsDsl =
-        mvc.multipart("/admin/rulesets/$slug/imports") {
-            session = this@AdminPagesIT.session
-            with(csrf())
-            files.forEach { file(it) }
-            param("profile", profile)
-            param("title", title)
-            version?.let { param("version", it) }
-            scope?.let { param("scope", it) }
-            param("publishedOn", "2026-06-01")
-        }
-
-    /** Uploads through the page, waits for the parsing, and returns the import id. */
-    private fun uploaded(result: ResultActionsDsl): Long {
-        val location =
-            result
-                .andExpect { status { is3xxRedirection() } }
-                .andReturn()
-                .response.redirectedUrl!!
-        assertThat(location).matches("/admin/imports/\\d+")
-        val id = location.substringAfterLast('/').toLong()
-        awaitParsed(id)
-        return id
-    }
-
-    private fun uploadRulebook(
-        slug: String,
-        version: Int,
-    ) = uploaded(uploadPage(slug, "lumen-orchard-rulebook", "Lumen Orchard Rulebook", rulebook(version), version = "v$version"))
-
-    /** Publishes through the confirmation page, as a reviewer would. */
-    private fun publishPage(
-        id: Long,
-        confirmation: String? = null,
-    ): ResultActionsDsl {
-        val form = page("/admin/imports/$id/publish")
-        val reviewed = form.selectFirst("input[name=reviewedRelease]")!!.attr("value")
-        val params = listOfNotNull("reviewedRelease" to reviewed, confirmation?.let { "confirmation" to it })
-        return submit("/admin/imports/$id/publish", *params.toTypedArray())
-    }
-
-    private fun Document.flash() = selectFirst(".messages")?.text().orEmpty()
 
     @Test
     fun `a ruleset is created with its language, which can change only until its first import`() {

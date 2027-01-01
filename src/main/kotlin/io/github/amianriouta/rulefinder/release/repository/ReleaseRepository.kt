@@ -18,6 +18,7 @@ import io.github.amianriouta.rulefinder.release.model.RuleChange
 import io.github.amianriouta.rulefinder.release.model.RuleState
 import io.github.amianriouta.rulefinder.release.model.RuleVersion
 import io.github.amianriouta.rulefinder.ruleset.model.RuleSource
+import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Record
 import org.jooq.impl.DSL
@@ -63,6 +64,17 @@ class ReleaseRepository(
     fun list(
         rulesetId: Long,
         paging: Paging,
+    ): List<Release> = releases(RULESET_RELEASE.RULESET_ID.eq(rulesetId), paging)
+
+    /** One release with its cause and source document. */
+    fun describe(
+        rulesetId: Long,
+        number: Int,
+    ): Release? = releases(RULESET_RELEASE.RULESET_ID.eq(rulesetId).and(RULESET_RELEASE.NUMBER.eq(number)), Paging(0, 1)).singleOrNull()
+
+    private fun releases(
+        condition: Condition,
+        paging: Paging,
     ): List<Release> =
         dsl
             .select(
@@ -79,7 +91,7 @@ class ReleaseRepository(
             .on(IMPORT_BATCH.ID.eq(RULESET_RELEASE.BATCH_ID))
             .leftJoin(SOURCE_DOCUMENT)
             .on(SOURCE_DOCUMENT.ID.eq(IMPORT_BATCH.DOCUMENT_ID))
-            .where(RULESET_RELEASE.RULESET_ID.eq(rulesetId))
+            .where(condition)
             .orderBy(RULESET_RELEASE.NUMBER.desc())
             .limit(paging.size)
             .offset(paging.offset)

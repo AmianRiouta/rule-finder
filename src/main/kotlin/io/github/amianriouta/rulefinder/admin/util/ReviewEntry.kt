@@ -10,22 +10,13 @@ data class ReviewEntry(
     val body: List<WordDiff.Segment>,
     val attributes: List<AttributeChange>,
 ) {
-    data class AttributeChange(
-        val name: String,
-        val old: Any?,
-        val new: Any?,
-    )
-
     companion object {
-        fun of(entry: DiffEntry): ReviewEntry {
-            val old = entry.old
-            val new = entry.new
-            val names = (old?.attributes?.keys.orEmpty() + new?.attributes?.keys.orEmpty()).sorted().distinct()
-            val attributes =
-                names
-                    .map { AttributeChange(it, old?.attributes?.get(it), new?.attributes?.get(it)) }
-                    .filter { entry.change != ChangeType.CHANGED || it.old != it.new }
-            return ReviewEntry(entry, WordDiff.of(old?.title, new?.title), WordDiff.of(old?.body, new?.body), attributes)
-        }
+        fun of(entry: DiffEntry) =
+            ReviewEntry(
+                entry,
+                WordDiff.of(entry.old?.title, entry.new?.title),
+                WordDiff.of(entry.old?.body, entry.new?.body),
+                AttributeChange.between(entry.old?.attributes, entry.new?.attributes, onlyChanged = entry.change == ChangeType.CHANGED),
+            )
     }
 }

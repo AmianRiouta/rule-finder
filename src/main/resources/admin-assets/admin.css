@@ -110,3 +110,10 @@ main.narrow-wide { max-width: 48rem; }
 .pager { display: flex; gap: 1rem; align-items: center; margin: 1rem 0; }
 del + ins { margin-left: 0.2em; }
 .panel > h2:first-child { margin-top: 0; }
+ol.versions { list-style: none; padding: 0; }
+li.version { border: 1px solid var(--line); border-radius: 6px; padding: 0.6rem 1rem; margin: 0.8rem 0; }
+li.version.current { border-color: #2f9e44; }
+li.version header { display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap; }
+a.badge { text-decoration: none; color: var(--text); }
+.breadcrumb a + a::before { content: "›"; margin: 0 0.5rem; color: var(--muted); }
+.meta > span + span::before { content: "·"; margin: 0 0.45rem; color: var(--line); }

@@ -39,6 +39,16 @@ class ReleaseService(
     @Transactional(readOnly = true)
     fun latest(rulesetId: Long): ReleaseRef? = repository.latest(rulesetId)
 
+    /** A release with its cause and source document; the same 404 as [get] when it does not exist. */
+    @Transactional(readOnly = true)
+    fun describe(
+        rulesetSlug: String,
+        number: Int,
+    ): Release {
+        val ruleset = rulesets.get(rulesetSlug)
+        return repository.describe(ruleset.id, number) ?: throw NotFoundException("Release $number not found in '$rulesetSlug'")
+    }
+
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun changes(
         rulesetSlug: String,
