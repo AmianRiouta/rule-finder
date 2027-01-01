@@ -1,66 +1,77 @@
 package io.github.amianriouta.rulefinder.snapshot.service
 
+import io.github.amianriouta.rulefinder.release.service.ReleaseService
+import io.github.amianriouta.rulefinder.ruleset.model.Ruleset
 import io.github.amianriouta.rulefinder.ruleset.service.RulesetService
 import io.github.amianriouta.rulefinder.snapshot.model.Snapshot
 import io.github.amianriouta.rulefinder.snapshot.model.SnapshotRuleset
-import io.github.amianriouta.rulefinder.snapshot.model.VersionInputs
 import io.github.amianriouta.rulefinder.snapshot.repository.SnapshotRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.json.JsonMapper
 import java.io.ByteArrayOutputStream
-import java.security.MessageDigest
 import java.util.zip.GZIPOutputStream
 
-/** A gzipped snapshot and the version it was built from. */
+/** A gzipped snapshot and the release it was built from. */
 class GzippedSnapshot(
-    val version: String,
+    val release: Int,
     val bytes: ByteArray,
 )
 
+/**
+ * The snapshot version is the release number: it changes with every publication and override change, and
+ * only then. The content of a release never changes, so a release number always means the same snapshot.
+ */
 @Service
 class SnapshotService(
     private val rulesets: RulesetService,
+    private val releases: ReleaseService,
     private val repository: SnapshotRepository,
     private val jsonMapper: JsonMapper,
 ) {
+    /** 0 before the first publication. */
     @Transactional(readOnly = true)
-    fun version(rulesetSlug: String): String = version(repository.versionInputs(rulesets.get(rulesetSlug).id))
+    fun latestRelease(rulesetSlug: String): Int = releases.latest(rulesets.get(rulesetSlug).id)?.number ?: 0
 
-    /** The version and the content are read in one snapshot of the database, so they always agree. */
+    /** Checks that a release exists; 404 otherwise. */
+    @Transactional(readOnly = true)
+    fun release(
+        rulesetSlug: String,
+        number: Int,
+    ): Int = releases.get(rulesets.get(rulesetSlug), number).number
+
+    /** The latest release, read in one snapshot of the database so the version and the content always agree. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun gzipped(rulesetSlug: String): GzippedSnapshot {
         val ruleset = rulesets.get(rulesetSlug)
-        val version = version(repository.versionInputs(ruleset.id))
+        return gzipped(ruleset, releases.latest(ruleset.id)?.number ?: 0)
+    }
+
+    /** A past release; 404 when it does not exist. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun gzipped(
+        rulesetSlug: String,
+        release: Int,
+    ): GzippedSnapshot {
+        val ruleset = rulesets.get(rulesetSlug)
+        return gzipped(ruleset, releases.get(ruleset, release).number)
+    }
+
+    private fun gzipped(
+        ruleset: Ruleset,
+        release: Int,
+    ): GzippedSnapshot {
         val snapshot =
             Snapshot(
                 format = Snapshot.FORMAT,
-                version = version,
+                version = release.toString(),
                 ruleset = SnapshotRuleset(ruleset.slug, ruleset.name, ruleset.defaultLang),
-                documents = repository.documents(ruleset.id),
-                rules = repository.rules(ruleset.id),
+                documents = repository.documents(ruleset.id, release),
+                rules = repository.rules(ruleset.id, release),
             )
         val out = ByteArrayOutputStream()
         GZIPOutputStream(out).use { jsonMapper.writeValue(it, snapshot) }
-        return GzippedSnapshot(version, out.toByteArray())
+        return GzippedSnapshot(release, out.toByteArray())
     }
-
-    /**
-     * Changes whenever a publication or an override changes the content: it hashes the published import of each
-     * scope and every override with its update time and text. The snapshot format is included, so a new
-     * structure is downloaded again.
-     */
-    private fun version(inputs: VersionInputs): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-
-        fun add(line: String) = digest.update((line + "\n").toByteArray())
-        add("format:${Snapshot.FORMAT}")
-        inputs.publishedBatches.forEach { (scope, id) -> add("batch:$scope:$id") }
-        inputs.overrides.forEach { add("override:${it.key}:${it.updatedAt.toInstant()}:${sha256(it.body)}") }
-        return digest.digest().take(16).joinToString("") { "%02x".format(it) }
-    }
-
-    private fun sha256(text: String) =
-        MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 }

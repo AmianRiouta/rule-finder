@@ -20,6 +20,7 @@ Work proceeds in milestones:
 | 3 | Full-text and trigram search, snapshot | done |
 | 4 | Embeddings and hybrid search | done |
 | 5 | Ask endpoint | done |
+| 6 | Rule history: releases and their API | done |
 
 ## Requirements
 
@@ -93,7 +94,9 @@ curl -H "$ADMIN" -X POST localhost:8080/api/v1/admin/imports/1/publish   # or ..
 - **Overrides** correct a published rule without a new import:
   `PUT /api/v1/admin/rulesets/{slug}/overrides/{key}` with `{"body": "...", "reason": "..."}`, and
   `DELETE` to remove it. When a later import changes the corrected source text, the rule is reported
-  with `overrideStale: true` until the override is written again.
+  with `overrideStale: true` until the override is written again. Writing the same override again
+  changes nothing.
+- Each publication and each override change creates a **release** (see [Rule history](#rule-history)).
 
 ### Import profiles
 
@@ -188,16 +191,66 @@ file does).
 **Snapshots** give an offline client the whole ruleset:
 
 ```shell
-curl -H "$READER" localhost:8080/api/v1/rulesets/example-game/snapshot/version   # {"version": "..."}
+curl -H "$READER" localhost:8080/api/v1/rulesets/example-game/snapshot/version   # {"version": "12"}
 curl -H "$READER" --compressed -D - localhost:8080/api/v1/rulesets/example-game/snapshot
-curl -H "$READER" -H 'If-None-Match: "<version>"' localhost:8080/api/v1/rulesets/example-game/snapshot  # 304
+curl -H "$READER" -H 'If-None-Match: "f2-r12"' localhost:8080/api/v1/rulesets/example-game/snapshot  # 304
 ```
 
-The snapshot is JSON sent with `Content-Encoding: gzip`, and its `ETag` is the version. The version
-changes whenever a publication or an override changes the content; drafts and rejected imports do not
-change it.
+The snapshot is JSON sent with `Content-Encoding: gzip`. Its version is the latest release number
+(`"0"` before the first publication), so it changes with every publication and override change, and only
+then. The `ETag` combines the snapshot format and the release (`"f2-r12"`): a client holding a snapshot of
+an older format downloads it again.
+
+The snapshot holds no old texts. For each rule it gives `versionCount` (how many distinct versions the
+rule has had), `lastChangedRelease` and `lastChangedAt`, so an app can show a "changed" badge offline and
+load the [history](#rule-history) on demand.
 
 Rule text is returned as plain text. Clients must display it as text, never interpret it as HTML.
+
+## Rule history
+
+Every change to the published content of a ruleset creates an immutable **release**, numbered 1, 2, 3…
+per ruleset: publishing an import, and creating, editing or deleting an override. Releases store no rule
+text: the content of any release is rebuilt from the imports and override revisions up to it. Search and
+questions only ever use the latest release; drafts, failed and rejected imports never appear in a release.
+
+```shell
+curl -H "$READER" localhost:8080/api/v1/rulesets/example-game/releases                  # newest first
+curl -H "$READER" localhost:8080/api/v1/rulesets/example-game/releases/12/changes       # ADDED, CHANGED, REMOVED
+curl -H "$READER" --compressed localhost:8080/api/v1/rulesets/example-game/releases/12/snapshot
+curl -H "$READER" localhost:8080/api/v1/rulesets/example-game/rules/core.2.1/history
+curl -H "$READER" "localhost:8080/api/v1/rulesets/example-game/rules/core.2.1?release=12"
+```
+
+- **`releases`**: number, `cause` (`PUBLICATION`, `OVERRIDE_CREATED`, `OVERRIDE_UPDATED`,
+  `OVERRIDE_DELETED`), the source document of a publication, or the rule key of an override change.
+- **`changes`**: the rules a release added, changed or removed compared with the previous release, with
+  their old and new effective text. A rule is changed when its title, effective text or attributes change.
+- **`snapshot`** of a release: the same format as the current snapshot.
+- **`history`**: the distinct versions of a rule, newest first, with the full text, first and last
+  release, source title, version, page and whether the text came from an override. Consecutive releases
+  that did not change the rule are merged, and the source shown is the one where that version began. It
+  works for rules that no longer exist: `removedInRelease` says when a version ended by removal, and a
+  rule removed then restored has a version for each period. `current` marks the version in effect.
+- **`rules/{key}?release=N`**: the rule as it was in that release. Without `release`, the current rule.
+  Every rule response gives the release it was read from.
+
+Two dates are returned, and they often differ: `publishedOn` is the **official date of the source
+document**, as given at import; `releasedAt` (and `firstReleasedAt`, `removedAt`, `lastChangedAt`) is
+the **date the release was created on this server**.
+
+Lists take `page` (from 0) and `size` (default 50, at most 200), and return `items`, `totalItems` and
+`totalPages`. An unknown release is 404. A release never changes, so the responses for one release
+(`changes`, its `snapshot`, a rule at a release) have an `ETag` and `Cache-Control: private,
+max-age=31536000, immutable`; the release list and histories are revalidated with their `ETag`.
+
+In the database, published history is append-only: triggers reject any update or deletion of releases,
+override revisions, and published or superseded imports with their rules and documents.
+
+**Releases before this feature.** When the schema is upgraded, existing publications (superseded ones
+included) and current overrides become releases in chronological order, by publication date and by the
+override's last update. Earlier texts of an override, and overrides deleted before the upgrade, were
+never stored and cannot be recovered: releases before an override's last update show the source text.
 
 ## Asking questions
 

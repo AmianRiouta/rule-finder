@@ -48,11 +48,12 @@ class SnapshotIT : IntegrationTest() {
             download(slug).andExpect {
                 status { isOk() }
                 header { string(HttpHeaders.CONTENT_ENCODING, "gzip") }
-                header { string(HttpHeaders.ETAG, "\"$version\"") }
+                header { string(HttpHeaders.ETAG, "\"f2-r$version\"") }
                 header { string(HttpHeaders.CACHE_CONTROL, "no-cache, private") }
             }
         val snapshot = content(response)
-        assertThat(snapshot["format"].asInt()).isEqualTo(1)
+        assertThat(snapshot["format"].asInt()).isEqualTo(2)
+        assertThat(version).isEqualTo("1")
         assertThat(snapshot["version"].asString()).isEqualTo(version)
         assertThat(snapshot["ruleset"]["slug"].asString()).isEqualTo(slug)
         assertThat(snapshot["documents"].items().map { it["version"].asString() }).containsExactly("v1")
@@ -68,11 +69,13 @@ class SnapshotIT : IntegrationTest() {
         val slug = newRuleset()
         publish(importRulebook(slug, 1)).andExpect { status { isOk() } }
         val version = version(slug)
-        download(slug, "\"$version\"").andExpect {
+        download(slug, "\"f2-r$version\"").andExpect {
             status { isNotModified() }
-            header { string(HttpHeaders.ETAG, "\"$version\"") }
+            header { string(HttpHeaders.ETAG, "\"f2-r$version\"") }
         }
-        download(slug, "W/\"$version\"").andExpect { status { isNotModified() } }
+        download(slug, "W/\"f2-r$version\"").andExpect { status { isNotModified() } }
+        // An ETag of the previous format, or a bare release number, is not current.
+        download(slug, "\"$version\"").andExpect { status { isOk() } }
         download(slug, "\"outdated\"").andExpect { status { isOk() } }
     }
 
@@ -80,7 +83,7 @@ class SnapshotIT : IntegrationTest() {
     fun `the version changes with each publication and override change, and only then`() {
         val slug = newRuleset()
         val empty = version(slug)
-        assertThat(version(slug)).isEqualTo(empty)
+        assertThat(empty).isEqualTo("0")
 
         val first = importRulebook(slug, 1)
         assertThat(version(slug)).describedAs("a draft changes nothing").isEqualTo(empty)
@@ -105,6 +108,7 @@ class SnapshotIT : IntegrationTest() {
         deleteOverride(slug, "core.1.1").andExpect { status { isNoContent() } }
         val removed = version(slug)
         assertThat(removed).isNotIn(overridden, edited)
+        assertThat(listOf(published, overridden, edited, removed)).containsExactly("1", "2", "3", "4")
 
         reject(importRulebook(slug, 2)).andExpect { status { isOk() } }
         assertThat(version(slug)).describedAs("a rejected draft changes nothing").isEqualTo(removed)

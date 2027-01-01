@@ -44,7 +44,6 @@ class MigrationIT {
 
         /** Changesets applied before the releases. */
         private const val BEFORE_RELEASES = 9
-        private const val RELEASE_CHANGESETS = 5
     }
 
     @Test
@@ -121,9 +120,9 @@ class MigrationIT {
                 assertThat(releases(connection, 1).last()).startsWith("4 PUBLICATION 4 null")
 
                 // Rolling back removes the releases, restores the original procedure and keeps every import and rule.
-                rollback(connection, RELEASE_CHANGESETS)
+                rollback(connection, count(connection, "SELECT count(*) FROM databasechangelog") - BEFORE_RELEASES)
                 assertThat(relations(connection)).doesNotContain("ruleset_release", "rule_override_revision", "batch_activity")
-                assertThat(routines(connection)).doesNotContain("create_release", "release_rule")
+                assertThat(routines(connection)).doesNotContain("create_release", "release_rule", "rule_timeline")
                 assertThat(strings(connection, "SELECT pg_get_functiondef('publish_batch'::regproc)").single())
                     .doesNotContain("create_release")
                     .contains("published_at = now()")

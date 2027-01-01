@@ -1,6 +1,6 @@
 package io.github.amianriouta.rulefinder.ruleset.model
 
-import io.github.amianriouta.rulefinder.config.db.attributes
+import io.github.amianriouta.rulefinder.release.model.ReleaseRef
 
 /** A published rule as clients see it: the body is the effective text, override included. */
 data class Rule(
@@ -17,4 +17,6 @@ data class Rule(
     val overridden: Boolean,
     /** The source text changed after the override was written: it needs a review. */
     val overrideStale: Boolean,
+    /** The release this content is read from: the requested one, or the latest. */
+    val release: ReleaseRef,
 )
